@@ -10,9 +10,9 @@ import com.bylazar.configurables.annotations.Configurable;
 public class ShooterConstants {
     // Tiro fijo (botón X y botón A)
     public static double RPM_TIRO = 3000;
-    public static double ANGULADOR_TIRO = 1300;   // ticks del angulador
+    public static double ANGULADOR_TIRO = 0.11;   // posición del servo del angulador (0 a 1)
 
     // Modo prueba (botón del stick izquierdo): para encontrar los valores de cada distancia
     public static double PRUEBA_RPM = 3400;
-    public static double PRUEBA_ANGULADOR = 500; // ticks del angulador
+    public static double PRUEBA_ANGULADOR = 0.07; // posición del servo del angulador (0 a 1)
 }

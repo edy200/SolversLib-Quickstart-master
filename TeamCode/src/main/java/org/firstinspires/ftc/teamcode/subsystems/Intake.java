@@ -17,7 +17,7 @@ public class Intake extends SubsystemBase {
 
     private final MotorEx m1;
 
-    public static double VEL_INTAKE = -1.0;    // meter piezas
+    public static double VEL_INTAKE = -.75;    // meter piezas
     public static double VEL_EXPULSAR = 0.6; // sacar piezas
     public static boolean INVERTIR = false;
 

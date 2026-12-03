@@ -46,6 +46,23 @@ export const poleaGT2 = defineFeature(function(context is Context, id is Id, def
         definition.showLabel is boolean;
         annotation { "Name" : "Hondo del grabado" }
         isLength(definition.labelDepth, { (millimeter) : [0.1, 0.4, 3] } as LengthBoundSpec);
+        annotation { "Name" : "Cavidad para REV hub (hex hub volteado + 2 M3)", "Default" : false }
+        definition.revHub is boolean;
+        if (definition.revHub)
+        {
+            annotation { "Name" : "Diametro saliente del hub" }
+            isLength(definition.pocketD, { (millimeter) : [1, 9.3, 100] } as LengthBoundSpec);
+            annotation { "Name" : "Profundidad saliente del hub" }
+            isLength(definition.pocketDepth, { (millimeter) : [0.5, 8.3, 100] } as LengthBoundSpec);
+            annotation { "Name" : "Diametro escalon del hub" }
+            isLength(definition.stepD, { (millimeter) : [0, 12.2, 100] } as LengthBoundSpec);
+            annotation { "Name" : "Profundidad escalon del hub" }
+            isLength(definition.stepDepth, { (millimeter) : [0, 1.1, 20] } as LengthBoundSpec);
+            annotation { "Name" : "Radio de tornillos del hub" }
+            isLength(definition.boltR, { (millimeter) : [1, 8, 100] } as LengthBoundSpec);
+            annotation { "Name" : "Diametro paso M3" }
+            isLength(definition.screwD, { (millimeter) : [0.5, 3.4, 20] } as LengthBoundSpec);
+        }
     }
     {
         const mm = millimeter;
@@ -153,6 +170,18 @@ export const poleaGT2 = defineFeature(function(context is Context, id is Id, def
             if (definition.winRound > 0.01 * mm)
                 opFillet(context, wb + "rnd", { "entities" : qParallelEdges(qOwnedByBody(qCreatedBy(wb, EntityType.BODY), EntityType.EDGE), vector(0, 0, 1)), "radius" : definition.winRound });
         }
+        // Cavidad para REV High Strength Hex Hub volteado (saliente adentro, brida sobre la cara de arriba) + 2 M3 pasados
+        if (definition.revHub)
+        {
+            fCylinder(context, cut + "hubp", { "bottomCenter" : vector(0, 0, 1) * (H - definition.pocketDepth), "topCenter" : vector(0, 0, 1) * (H + 1 * mm), "radius" : definition.pocketD / 2 });
+            if (definition.stepDepth > 0.01 * mm)
+                fCylinder(context, cut + "hubs", { "bottomCenter" : vector(0, 0, 1) * (H - definition.stepDepth), "topCenter" : vector(0, 0, 1) * (H + 1 * mm), "radius" : definition.stepD / 2 });
+            for (var s = 0; s < 2; s += 1)
+            {
+                const yb = (s == 0) ? definition.boltR : -definition.boltR;
+                fCylinder(context, cut + ("scr" ~ s), { "bottomCenter" : vector(0 * mm, yb, -1 * mm), "topCenter" : vector(0 * mm, yb, H + 1 * mm), "radius" : definition.screwD / 2 });
+            }
+        }
         // Numero de dientes grabado en la cara de arriba (sobre el aro si hay ventanas, si no entre el hex y la orilla)
         if (definition.showLabel)
         {
@@ -162,7 +191,7 @@ export const poleaGT2 = defineFeature(function(context is Context, id is Id, def
             const th = min(3 * mm, (hasWin ? 0.6 : 0.5) * (RF - rIn));
             const rc = (rIn + RF) / 2;
             const zt = H - definition.labelDepth;
-            const tpl = plane(vector(0, 0, 1) * zt, vector(0, 0, 1), vector(1, 0, 0));
+            const tpl = definition.revHub ? plane(vector(0, 0, -0.01) * mm, vector(0, 0, -1), vector(0, 1, 0)) : plane(vector(0, 0, 1) * zt, vector(0, 0, 1), vector(1, 0, 0));
             const lbl = definition.teeth ~ "T";
             // 1) texto de prueba para medirlo
             const s1 = newSketchOnPlane(context, cut + "ts1", { "sketchPlane" : tpl });
@@ -170,15 +199,18 @@ export const poleaGT2 = defineFeature(function(context is Context, id is Id, def
             skSolve(s1);
             const b1 = evBox3d(context, { "topology" : qSketchRegion(cut + "ts1", true), "tight" : true });
             opDeleteBodies(context, cut + "dts1", { "entities" : qCreatedBy(cut + "ts1", EntityType.BODY) });
-            const sc = th / (b1.maxCorner[1] - b1.minCorner[1]);
-            const cx = (b1.minCorner[0] + b1.maxCorner[0]) / 2;
-            const cy = (b1.minCorner[1] + b1.maxCorner[1]) / 2;
+            // coordenadas del boceto: arriba u = x, v = y; abajo u = y, v = x del mundo
+            const iu = definition.revHub ? 1 : 0;
+            const iv = definition.revHub ? 0 : 1;
+            const sc = th / (b1.maxCorner[iv] - b1.minCorner[iv]);
+            const cx = (b1.minCorner[iu] + b1.maxCorner[iu]) / 2;
+            const cy = (b1.minCorner[iv] + b1.maxCorner[iv]) / 2;
             // 2) texto escalado y centrado en (0, rc)
             const p0 = vector(-sc * cx, rc - sc * cy);
             const s2 = newSketchOnPlane(context, cut + "ts2", { "sketchPlane" : tpl });
             skText(s2, "t", { "text" : lbl, "fontName" : "OpenSans-Bold.ttf", "firstCorner" : p0, "secondCorner" : p0 + vector(30, 10) * mm * sc });
             skSolve(s2);
-            opExtrude(context, cut + "txt", { "entities" : qSketchRegion(cut + "ts2", true), "direction" : vector(0, 0, 1), "endBound" : BoundingType.BLIND, "endDepth" : definition.labelDepth + 0.5 * mm });
+            opExtrude(context, cut + "txt", { "entities" : qSketchRegion(cut + "ts2", true), "direction" : vector(0, 0, 1), "endBound" : BoundingType.BLIND, "endDepth" : definition.labelDepth + (definition.revHub ? 0.01 * mm : 0.5 * mm) });
             opDeleteBodies(context, cut + "dts2", { "entities" : qCreatedBy(cut + "ts2", EntityType.BODY) });
         }
         opBoolean(context, id + "sub", { "tools" : qCreatedBy(cut, EntityType.BODY), "targets" : qSubtraction(qCreatedBy(id, EntityType.BODY), qCreatedBy(cut, EntityType.BODY)), "operationType" : BooleanOperationType.SUBTRACTION });

@@ -19,6 +19,9 @@ FLANGE_T = 0.8; FLANGE_OVER = 1.0 # brida: borde plano y cuanto sobresale del di
 HEX_AF = float(sys.argv[4]) if len(sys.argv) > 4 else 5.0; HEX_CHAMFER = 0.4   # 4o argumento: hex entre caras (ej. 5.15)
 WINDOWS = int(sys.argv[2]) if len(sys.argv) > 2 else 0   # ventanas de aligerado (0 = maciza): python3 polea_gt2_50t.py 77 6
 HUB_D = float(sys.argv[3]) if len(sys.argv) > 3 else 14.0; RIM_T = 2.5; SPOKE_W = 4.0; WIN_ROUND = 1.5
+import os
+REVHUB = os.environ.get("POLEA_REVHUB") == "1"   # POLEA_REVHUB=1: cavidad para REV High Strength Hex Hub (REV-41-1147) volteado + 2 M3
+POCKET_D = 9.3; POCKET_DEPTH = 8.3; STEP_D = 12.2; STEP_DEPTH = 1.1; BOLT_R = 8.0; SCREW_D = 3.4
 LABEL = True; LABEL_H = 3.0; LABEL_DEPTH = 0.4   # numero de dientes grabado en la cara de arriba  # maza central, aro bajo los dientes, rayos, redondeo de ventanas
 SEG = 200
 
@@ -83,9 +86,23 @@ if LABEL:
     polys = [np.asarray(q) for q in tp.to_polygons()]
     allp = np.vstack(polys); x0, y0 = allp.min(0); x1, y1 = allp.max(0)
     k = th / (y1 - y0); rc = (r_in + RF) / 2
-    polys = [[((x - (x0 + x1) / 2) * k, (y - (y0 + y1) / 2) * k + rc) for x, y in q] for q in polys]
-    txt = CrossSection(polys, FillRule.EvenOdd)
-    body -= Manifold.extrude(txt, LABEL_DEPTH + 0.5).translate((0, 0, H - LABEL_DEPTH))
+    if not REVHUB:
+        polys = [[((x - (x0 + x1) / 2) * k, (y - (y0 + y1) / 2) * k + rc) for x, y in q] for q in polys]
+        txt = CrossSection(polys, FillRule.EvenOdd)
+        body -= Manifold.extrude(txt, LABEL_DEPTH + 0.5).translate((0, 0, H - LABEL_DEPTH))
+    else:
+        # con REV hub la cara de arriba la tapa el hub: el numero va ABAJO, de lado (lejos de los tornillos)
+        # y en espejo para que se lea viendo la polea por abajo
+        polys = [[((x - (x0 + x1) / 2) * k, (y - (y0 + y1) / 2) * k) for x, y in q] for q in polys]
+        polys = [[(rc + yy, xx) for xx, yy in q] for q in polys]          # gira 90 grados y lo pone en (rc, 0)
+        polys = [[(x, -y) for x, y in q][::-1] for q in polys]            # espejo (y orden antihorario)
+        txt = CrossSection(polys, FillRule.EvenOdd)
+        body -= Manifold.extrude(txt, LABEL_DEPTH + 0.5).translate((0, 0, -0.5))
+if REVHUB:
+    body -= cyl(POCKET_DEPTH + 1, POCKET_D / 2).translate((0, 0, H - POCKET_DEPTH))
+    body -= cyl(STEP_DEPTH + 1, STEP_D / 2).translate((0, 0, H - STEP_DEPTH))
+    for sy in (-1, 1):
+        body -= cyl(H + 2, SCREW_D / 2, seg=40).translate((0, sy * BOLT_R, -1))
 # hex del eje con chaflan en las dos bocas
 band = Manifold.cube((HEX_AF, HEX_AF * 4, H + 2)).translate((-HEX_AF / 2, -HEX_AF * 2, -1))
 body -= band ^ band.rotate((0, 0, 60)) ^ band.rotate((0, 0, 120))
@@ -97,7 +114,7 @@ if __name__ == "__main__":
     mesh = body.to_mesh()
     v = np.asarray(mesh.vert_properties)[:, :3]
     f = np.asarray(mesh.tri_verts)
-    out = __file__.replace("polea_gt2_50t.py", f"polea_gt2_{TEETH}t.stl")
+    out = __file__.replace("polea_gt2_50t.py", f"polea_gt2_{TEETH}t{'_revhub' if REVHUB else ''}.stl")
     with open(out, "wb") as fh:
         fh.write(f"polea GT2 {TEETH}T banda 6mm hex 5mm".encode().ljust(80, b" "))
         fh.write(struct.pack("<I", len(f)))

@@ -20,10 +20,10 @@ public class Spindexer extends SubsystemBase {
     public static double SERVO_UP = 0.53;
 
     // Velocidades del motor del spindexer
-    public static double VEL_INTAKE = 0.25;
-    public static double VEL_DISPARO = 0.5;
-    public static double VEL_MANUAL = 0.25;  // gatillo izquierdo: mueve solo el spindexer
-    public static double VEL_REVERSA = -0.25; // comando Reversa: gira al revés para sacar o destrabar piezas
+    public static double VEL_INTAKE = 0.10;
+    public static double VEL_DISPARO = 0.25;
+    public static double VEL_MANUAL = 0.15;  // gatillo izquierdo: mueve solo el spindexer
+    public static double VEL_REVERSA = -0.15; // comando Reversa: gira al revés para sacar o destrabar piezas
 
     // MODO PRUEBA: con MODO_PRUEBA_SERVO = true, cada vez que CAMBIAS angleTest el servo va ahí.
     // Mueve angleTest hasta la posición que quieras y cópiala a SERVO_HOME o SERVO_UP.
@@ -55,6 +55,16 @@ public class Spindexer extends SubsystemBase {
         double actual = S1.get();
         if (Double.isNaN(actual)) actual = SERVO_HOME;
         S1.set(Math.max(0, Math.min(1, actual + delta)));
+    }
+
+    /** Potencia que el código le está mandando al motor del spindexer (para diagnosticar en Panels). */
+    public double getPotencia(){
+        return m1.get();
+    }
+
+    /** Pone el motor del spindexer a una potencia cualquiera (-1 a 1). */
+    public void setVelocidad(double potencia){
+        m1.set(potencia);
     }
 
     public void HomeServo(){

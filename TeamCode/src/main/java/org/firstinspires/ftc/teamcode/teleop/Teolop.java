@@ -40,8 +40,8 @@ public class Teolop extends CommandOpMode {
     // Pose inicial del robot (marco Pedro, pulgadas y radianes). PONLA donde realmente arranca.
     // Pose inicial de la ALIANZA ROJA: esquina 0,0 de la cancha mirando a 0° (marco Pedro, pulgadas).
     // En azul se usa la misma pose rotada 180° (la cancha BIOBUZZ es simétrica por rotación).
-    // Misma pose inicial que el autónomo "Auto U Solo Hive (Rojo)": (60, 12) mirando a 180°.
-    public static double START_X = 60, START_Y = 12, START_HEADING_DEG = 180;
+    // Misma pose inicial que el autónomo "Auto~/Library/Android/sdk/platform-tools/adb disconnect 192.168.43.1:5555 U Solo Hive (Rojo)": (60, 12) mirando a 180°.
+    public static double START_X = 62, START_Y = 8, START_HEADING_DEG = 90 ;
     public static boolean ALIANZA_ROJA = true;
 
     /** Dibujar robot, torreta y hives en la pestaña Field de Panels. Apagado mientras revisamos Panels. */
@@ -187,12 +187,7 @@ public class Teolop extends CommandOpMode {
 
         // Los botones se registran UNA sola vez, aquí
         // A y X apagan primero el modo prueba (si no, les sobreescribe las RPM y el angulador cada ciclo)
-        g1.getGamepadButton(GamepadKeys.Button.A)
-                .whenActive(() -> {
-                    modoPruebaCmd.cancel();
-                    shot.SetSpeed(ShooterConstants.RPM_TIRO);
-                })
-                .whenInactive(shot.IdleShooter());
+        // GAMEPAD 1 - A: tiro de PRUEBA (PRUEBA_RPM y PRUEBA_ANGULADOR de Panels). Se asigna abajo, junto a tiroPrueba.
 
         // X: rutina de disparo con RPM_TIRO y ANGULADOR_TIRO (se cambian en Panels). Y: apaga todo.
         tiroFijo = rutinas.AutoShot(
@@ -231,6 +226,10 @@ public class Teolop extends CommandOpMode {
             modoPruebaCmd.cancel();
             tiroPrueba.schedule();
         });
+        g1.getGamepadButton(GamepadKeys.Button.A).whenActive(() -> {
+            modoPruebaCmd.cancel();
+            tiroPrueba.schedule();
+        });
 
         // Gatillo izquierdo: mueve SOLO el spindexer mientras lo mantengas (velocidad VEL_MANUAL en Spindexer)
         new Trigger(() -> g1.getTrigger(GamepadKeys.Trigger.LEFT_TRIGGER) > 0.5)
@@ -238,6 +237,24 @@ public class Teolop extends CommandOpMode {
 
         // GAMEPAD 2 - B: Reversa (intake y spindexer al revés mientras lo mantengas)
         g2.getGamepadButton(GamepadKeys.Button.B).whenHeld(rutinas.Reversa());
+
+        // GAMEPAD 2 - Y: CALIBRAR angulador -> manda el servo a POS_CERO para montar el brazo
+        g2.getGamepadButton(GamepadKeys.Button.Y).whenActive(angle.IrACero());
+
+        // GAMEPAD 2 - X: manda el angulador a POS_BOTON (0 a 1, se cambia en Panels -> Angulador)
+        g2.getGamepadButton(GamepadKeys.Button.X).whenActive(angle.MoveToServo(() -> Angulador.POS_BOTON));
+
+        // GAMEPAD 1 - RB: intake con anti-trabe mientras lo mantengas
+        //   (intake a la velocidad de disparo, spindexer alternando cada 250 ms entre +0.20 y -0.20)
+        g1.getGamepadButton(GamepadKeys.Button.RIGHT_BUMPER).whenHeld(rutinas.IntakeAntiTrabe());
+
+        // GAMEPAD 1 - B: disparo con TABLA (RPM y angulador según la distancia al hive)
+        if (tiroMovimiento != null) {
+            g1.getGamepadButton(GamepadKeys.Button.B).whenActive(() -> {
+                modoPruebaCmd.cancel();
+                tiroMovimiento.schedule();
+            });
+        }
 
         // Intake: DPAD_LEFT mete, DPAD_RIGHT expulsa (mientras lo mantengas)
         g1.getGamepadButton(GamepadKeys.Button.DPAD_LEFT)
@@ -248,8 +265,7 @@ public class Teolop extends CommandOpMode {
                 .whenInactive(intake.IntakeOff());
 
         // Angulador: posiciones en Angulador (POS_B, POS_UP, POS_DOWN, POS_HOME), se cambian en Panels
-        g1.getGamepadButton(GamepadKeys.Button.B)
-                .whenActive(angle.MoveToServo(() -> Angulador.POS_B));
+        // (B del gamepad 1 ahora es el disparo con tabla; POS_B ya no tiene botón)
 
         g1.getGamepadButton(GamepadKeys.Button.DPAD_UP)
                 .whenActive(angle.MoveToServo(() -> Angulador.POS_UP))
@@ -260,7 +276,7 @@ public class Teolop extends CommandOpMode {
 
         // Bumpers: control manual mientras los mantengas; al soltar vuelve a apuntar al hive (con Pedro)
         g1.getGamepadButton(GamepadKeys.Button.LEFT_BUMPER).whenHeld(Commands.run(() -> t.setTargetDeg(120), t));
-        g1.getGamepadButton(GamepadKeys.Button.RIGHT_BUMPER).whenHeld(Commands.run(() -> t.setTargetDeg(-120), t));
+        // (RB del gamepad 1 ahora es el intake anti-trabe; la torreta a -120 ya no tiene botón)
     }
 
     /**
@@ -331,7 +347,8 @@ public class Teolop extends CommandOpMode {
             panelsTelemetry.debug("DistHive", hive.getDistance());
             panelsTelemetry.debug("DistVirtual", tiro.getDistancia());
             panelsTelemetry.debug("TiempoVuelo", tiro.getTiempoVuelo());
-            panelsTelemetry.debug("RpmTabla", interp.getRpm(tiro.getDistancia()));
+            panelsTelemetry.debug("Tabla RPM", interp.getRpm(tiro.getDistancia()));
+            panelsTelemetry.debug("Tabla angulador", interp.getAngulador(tiro.getDistancia()));
             panelsTelemetry.debug("CompAngulador (ticks)", interp.getUltimaCompensacion());
         }
         panelsTelemetry.debug("TorretaTargetDeg", t.getTargetDeg());
@@ -345,12 +362,13 @@ public class Teolop extends CommandOpMode {
         panelsTelemetry.debug("Cfg PRUEBA_ANGULADOR", ShooterConstants.PRUEBA_ANGULADOR);
         panelsTelemetry.debug("ErrorRpm", shot.getErrorRpm());
         panelsTelemetry.debug("SpinServo", spin.getServoPos());
+        panelsTelemetry.debug("SpinPotencia", spin.getPotencia());
         panelsTelemetry.debug("PotenciaShooter", shot.getPotencia());
         panelsTelemetry.debug("PruebaMotor", shot.getMotorPrueba());
         panelsTelemetry.debug("RpmS1", shot.getRpmS1());
         panelsTelemetry.debug("RpmS2", shot.getRpmS2());
         panelsTelemetry.debug("velocity", shot.GetRpm());
-        panelsTelemetry.debug("Angulador", angle.getAngle());
+        panelsTelemetry.debug("AnguladorServo (0-1)", angle.getAngle());
         panelsTelemetry.debug("AnguladorTarget", angle.getTarget());
         panelsTelemetry.addData("Velocity", shot.GetRpm());
         panelsTelemetry.debug("TorretaAngle (deg)", t.getAngleDeg());

@@ -8,11 +8,18 @@ import com.seattlesolvers.solverslib.command.SubsystemBase;
 import com.seattlesolvers.solverslib.util.InterpLUT;
 
 /**
- * Tablas de tiro: distancia (pulgadas) -> RPM, posición del angulador (ticks) y tiempo de vuelo (s).
+ * Tablas de tiro: distancia (pulgadas) -> RPM, posición del angulador (servo 0 a 1) y tiempo de vuelo (s).
  * ¡Los valores son EJEMPLOS! Mide los tuyos disparando con el robot quieto a cada distancia.
  */
 @Configurable
 public class Interpolation extends SubsystemBase {
+
+    // ---- AJUSTE para probar la tabla ----
+    // Dispara con la tabla (B o gatillo derecho). Si no entra, suma/resta aquí en Panels y vuelve a disparar.
+    // Cuando entre, anota DistVirtual, "Tabla RPM" y "Tabla angulador" de la telemetría y pon esos valores en la tabla.
+    // Regrésalos a 0 al terminar.
+    public static double AJUSTE_RPM = 0;
+    public static double AJUSTE_ANGULADOR = 0;
 
     // ---- Compensación de RPM con el angulador ----
     // Cada pieza le quita RPM a la rueda y las siguientes caen cortas. Mientras la rueda va lenta,
@@ -20,10 +27,10 @@ public class Interpolation extends SubsystemBase {
     //   angulador = tabla(distancia) + K_ANG * (RPM objetivo - RPM reales)
     /** true = compensa la caída de RPM con el angulador. */
     public static boolean COMPENSAR_RPM = true;
-    /** Ticks de angulador por cada RPM que falta. Ej.: faltan 300 RPM * 0.5 = +150 ticks. */
-    public static double K_ANG = 0.5;
-    /** Máximo de ticks que puede sumar la compensación. */
-    public static double COMP_MAX_TICKS = 300;
+    /** Posición del servo del angulador por cada RPM que falta. Ej.: faltan 300 RPM * 0.00004 = +0.012. */
+    public static double K_ANG = 0.00004;   // posición del servo (0-1) por RPM que falta (faltan 300 RPM -> +0.012)
+    /** Máximo que puede sumar la compensación (posición del servo, 0-1). */
+    public static double COMP_MAX_TICKS = 0.04;   // (el nombre se quedó por compatibilidad)
     /** Si faltan más RPM que esto, el shooter apenas está acelerando: no se compensa (no hay pieza en el aire). */
     public static double RPM_MAX_COMPENSAR = 800;
     /** true = también BAJA el angulador si la rueda va más rápido de lo pedido. */
@@ -43,18 +50,24 @@ public class Interpolation extends SubsystemBase {
         this.shot = Shot;
 
         // distancia (in), RPM del shooter
-        rpmLUT.add(24, 2800);
-        rpmLUT.add(48, 3200);
-        rpmLUT.add(72, 3600);
-        rpmLUT.add(96, 4000);
-        rpmLUT.add(120, 4400);
+        // MEDIDO (2 Dic) en 39.1 y 52.7. Los demás son ESTIMADOS con una recta: pruébalos y corrígelos.
+        // Fuera de este rango la tabla se queda en el valor del extremo.
+        rpmLUT.add(30, 1434);     // estimado
+        rpmLUT.add(39.1, 1500);   // medido (promedio de los tiros a 38.3 y 39.9 in)
+        rpmLUT.add(45, 1543);     // estimado
+        rpmLUT.add(52.7, 1600);   // medido
+        rpmLUT.add(60, 1653);     // estimado
+        rpmLUT.add(70, 1725);     // estimado
+        rpmLUT.add(80, 1798);     // estimado
 
-        // distancia (in), posición del angulador (ticks)
-        angleLUT.add(24, 200);
-        angleLUT.add(48, 500);
-        angleLUT.add(72, 865);
-        angleLUT.add(96, 1200);
-        angleLUT.add(120, 1500);
+        // distancia (in), posición del servo del angulador (0 a 1)
+        angleLUT.add(30, 0.13);    // estimado
+        angleLUT.add(39.1, 0.215); // medido (a 38.3 in funcionó 0.16 y a 39.9 in 0.27: promedio)
+        angleLUT.add(45, 0.27);    // estimado
+        angleLUT.add(52.7, 0.33);  // medido
+        angleLUT.add(60, 0.40);    // estimado
+        angleLUT.add(70, 0.49);    // estimado
+        angleLUT.add(80, 0.58);    // estimado
 
         // distancia (in), tiempo de vuelo de la pieza (s)
         tiempoVueloLUT.add(24, 0.30);
@@ -72,9 +85,11 @@ public class Interpolation extends SubsystemBase {
         return Math.max(DIST_MIN, Math.min(DIST_MAX, d));
     }
 
-    public double getRpm(double dist) { return rpmLUT.get(clamp(dist)); }
+    public double getRpm(double dist) { return rpmLUT.get(clamp(dist)) + AJUSTE_RPM; }
 
-    public double getAngulador(double dist) { return angleLUT.get(clamp(dist)); }
+    public double getAngulador(double dist) {
+        return Math.max(0, Math.min(1, angleLUT.get(clamp(dist)) + AJUSTE_ANGULADOR));
+    }
 
     public double getTiempoVuelo(double dist) { return tiempoVueloLUT.get(clamp(dist)); }
 
@@ -82,7 +97,7 @@ public class Interpolation extends SubsystemBase {
 
     /**
      * Ticks que se suman al angulador por la falta de RPM.
-     * Supone que MÁS ticks = tiro MÁS lejos (como en angleLUT). Si en tu robot es al revés, pon K_ANG negativo.
+     * Supone que MÁS posición = tiro MÁS lejos (como en angleLUT). Si en tu robot es al revés, pon K_ANG negativo.
      */
     public double compensacion(double rpmObjetivo) {
         if (!COMPENSAR_RPM) return 0;

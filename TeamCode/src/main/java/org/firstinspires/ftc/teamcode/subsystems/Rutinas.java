@@ -6,6 +6,7 @@ import org.firstinspires.ftc.teamcode.calculos.TiroEnMovimiento;
 import com.bylazar.configurables.annotations.Configurable;
 import com.seattlesolvers.solverslib.command.Command;
 import com.seattlesolvers.solverslib.command.Commands;
+import com.qualcomm.robotcore.util.ElapsedTime;
 
 import java.util.Collections;
 import java.util.function.BooleanSupplier;
@@ -18,6 +19,13 @@ import java.util.function.LongSupplier;
  */
 @Configurable
 public class Rutinas {
+
+    // ---- Rutina de intake (RB del gamepad 2) ----
+    // El intake mete piezas a la misma velocidad que al disparar (Intake.VEL_INTAKE) y el spindexer
+    // va alternando cada SPIN_INTAKE_PULSO_MS entre VEL_A y VEL_B para que las piezas no se traben.
+    public static double SPIN_INTAKE_VEL_A = 0.20;
+    public static double SPIN_INTAKE_VEL_B = -0.20;
+    public static long SPIN_INTAKE_PULSO_MS = 900;
 
     // Todos los tiempos se leen AL EJECUTAR la rutina: si los cambias en Panels se usan en el siguiente tiro.
 
@@ -178,6 +186,29 @@ public class Rutinas {
                     intake.Stop();
                     spinde.Stop();
                 });
+    }
+
+    /**
+     * Intake con anti-trabe: mientras corre, el intake mete piezas y el spindexer alterna
+     * cada SPIN_INTAKE_PULSO_MS entre SPIN_INTAKE_VEL_A y SPIN_INTAKE_VEL_B.
+     * Al terminar o cancelarse, los dos se detienen.
+     */
+    public Command IntakeAntiTrabe() {
+        ElapsedTime reloj = new ElapsedTime();
+        return Commands.sequence(
+                Commands.runOnce(reloj::reset),
+                Commands.runEnd(
+                        () -> {
+                            intake.Meter();
+                            long pulso = Math.max(1, SPIN_INTAKE_PULSO_MS);
+                            boolean faseA = ((long) reloj.milliseconds() / pulso) % 2 == 0;
+                            spinde.setVelocidad(faseA ? SPIN_INTAKE_VEL_A : SPIN_INTAKE_VEL_B);
+                        },
+                        () -> {
+                            intake.Stop();
+                            spinde.Stop();
+                        })
+        );
     }
 
     /** Apaga shooter y spindexer. */

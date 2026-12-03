@@ -34,6 +34,13 @@ public class Turrent extends SubsystemBase {
     /** Corrección fija (grados) que se suma al apuntar al hive. + = más a la izquierda, - = más a la derecha. */
     public static double OFFSET_APUNTADO_DEG = 0;
 
+    /**
+     * true = invierte el ángulo con el que apunta al hive (espejo: izquierda <-> derecha),
+     * SIN cambiar el control de la torreta (no hace que gire sin parar).
+     * Para que apunte al lado CONTRARIO (180°), usa OFFSET_APUNTADO_DEG = 180.
+     */
+    public static boolean INVERTIR_APUNTADO = false;
+
     public static double MIN_DEG = -170;  // límite negativo
     public static double MAX_DEG = 170;   // límite positivo
 
@@ -169,11 +176,12 @@ public class Turrent extends SubsystemBase {
 
     /** Apunta la torreta a un punto de la cancha usando la pose del robot (odometría). */
     public void apuntarA(Pose robot, Pose objetivo) {
-        setTarget(PoseMath.turretAngleToTarget(
+        double angulo = PoseMath.turretAngleToTarget(
                 robot.x(), robot.y(), robot.heading(),
                 objetivo.x(), objetivo.y(),
-                TurretConstants.PIVOT_FWD, TurretConstants.PIVOT_LEFT)
-                + Math.toRadians(OFFSET_APUNTADO_DEG));
+                TurretConstants.PIVOT_FWD, TurretConstants.PIVOT_LEFT);
+        if (INVERTIR_APUNTADO) angulo = -angulo;
+        setTarget(angulo + Math.toRadians(OFFSET_APUNTADO_DEG));
     }
 
     /** Comando que corre siempre: apunta al objetivo cada ciclo. Úsalo como default command. */
