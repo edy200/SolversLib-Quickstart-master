@@ -20,6 +20,7 @@ import com.seattlesolvers.solverslib.pedroCommand.FollowPathCommand;
 import org.firstinspires.ftc.robotcore.external.navigation.AngleUnit;
 import org.firstinspires.ftc.teamcode.calculos.Interpolation;
 import org.firstinspires.ftc.teamcode.calculos.TiroEnMovimiento;
+import org.firstinspires.ftc.teamcode.pedroPathing.Constants;
 import org.firstinspires.ftc.teamcode.subsystems.Angulador;
 import org.firstinspires.ftc.teamcode.subsystems.HiveSubsystem;
 import org.firstinspires.ftc.teamcode.subsystems.Intake;
