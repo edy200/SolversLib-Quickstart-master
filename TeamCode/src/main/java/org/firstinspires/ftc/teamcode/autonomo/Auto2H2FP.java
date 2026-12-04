@@ -28,7 +28,8 @@ import org.firstinspires.ftc.teamcode.subsystems.Rutinas;
 import org.firstinspires.ftc.teamcode.subsystems.Spindexer;
 import org.firstinspires.ftc.teamcode.subsystems.Turrent;
 import org.firstinspires.ftc.teamcode.subsystems.shooter;
-import org.firstinspires.ftc.teamcode.utilidades.PoseCompartida;
+import org.firstinspires.ftc.teamcode.utilidades.DibujoPanels;
+import org.firstinspires.ftc.teamcode.utilidades.EstadoGuardado;
 
 /**
  * Autónomo 2H-2F-P (alianza roja), ruta del simulador BIOBUZZ.
@@ -103,6 +104,7 @@ public class Auto2H2FP extends CommandOpMode {
         torreta.setDefaultCommand(torreta.ApuntarCommand(tiro::getRobotFuturo, tiro::getMetaVirtual));
 
         register(shot, angle, intake);
+        DibujoPanels.init(); // cancha BIOBUZZ en la pestaña Field de Panels
 
         SequentialCommandGroup auto = new SequentialCommandGroup(
                 // El Pinpoint se recalibra al iniciar y puede borrar la pose: se vuelve a poner al dar START
@@ -148,8 +150,8 @@ public class Auto2H2FP extends CommandOpMode {
         super.run();
         follower.update();
 
-        // Guarda la pose para que el Teolop empiece donde terminó el autónomo
-        PoseCompartida.guardar(follower.pose());
+        // Guarda la pose (y la torreta) en un archivo para que el TeleOp empiece donde terminó el autónomo
+        EstadoGuardado.guardar(follower.pose(), torreta);
 
         panelsTelemetry.debug("X", follower.pose().x());
         panelsTelemetry.debug("Y", follower.pose().y());
@@ -158,5 +160,8 @@ public class Auto2H2FP extends CommandOpMode {
         panelsTelemetry.debug("DistHive", tiro.getDistancia());
         panelsTelemetry.debug("TorretaAngle (deg)", torreta.getAngleDeg());
         panelsTelemetry.update(telemetry);
+
+        // Robot, torreta y hives en la pestaña Field de Panels
+        DibujoPanels.dibujarTodo(follower.pose(), torreta.getAngle(), HiveSubsystem.Alliance.RED, hive.getCurrent());
     }
 }

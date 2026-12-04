@@ -41,11 +41,11 @@ public class Teolop extends CommandOpMode {
     // Pose inicial de la ALIANZA ROJA: esquina 0,0 de la cancha mirando a 0° (marco Pedro, pulgadas).
     // En azul se usa la misma pose rotada 180° (la cancha BIOBUZZ es simétrica por rotación).
     // Misma pose inicial que el autónomo "Auto~/Library/Android/sdk/platform-tools/adb disconnect 192.168.43.1:5555 U Solo Hive (Rojo)": (60, 12) mirando a 180°.
-    public static double START_X = 62, START_Y = 8, START_HEADING_DEG = 90 ;
+    public static double START_X = 60, START_Y = 8.75, START_HEADING_DEG = 90 ;
     public static boolean ALIANZA_ROJA = true;
 
-    /** Dibujar robot, torreta y hives en la pestaña Field de Panels. Apagado mientras revisamos Panels. */
-    public static boolean DIBUJAR_CAMPO = false;
+    /** Dibujar robot, torreta y hives en la pestaña Field de Panels (cancha BIOBUZZ de fondo). */
+    public static boolean DIBUJAR_CAMPO = true;
 
     /** true = field-centric (adelante = adelante en la cancha). false = robot-centric (adelante = frente del robot). */
     public static boolean FIELD_CENTRIC = true;
@@ -77,8 +77,18 @@ public class Teolop extends CommandOpMode {
     /** Pose con la que arranca el Teolop (la del autónomo o la pose inicial). Se decide en INIT. */
     private Pose poseArranque;
 
+    // ---- Ganchos para TeleOps hijos (ej. TeolopDesdeAuto). En este TeleOp no hacen nada extra. ----
+    /** Pose con la que arranca. */
+    protected Pose poseDeArranque() { return elegirPoseArranque(); }
+    /** Se llama justo después de crear la torreta (para restaurar su ángulo). */
+    protected void alCrearTorreta() {}
+    /** Se llama al final de cada ciclo (para guardar el estado). */
+    protected void alTerminarCiclo() {}
+    /** Telemetría extra durante INIT. */
+    protected void telemetriaInit() {}
+
     /** Pose del autónomo si hay una guardada; si no, la pose inicial según la alianza. */
-    private Pose elegirPoseArranque() {
+    protected Pose elegirPoseArranque() {
         Pose delAuto = PoseCompartida.obtener();
         if (USAR_POSE_AUTONOMO && delAuto != null) return delAuto;
         double[] ini = poseInicial();
@@ -123,20 +133,21 @@ public class Teolop extends CommandOpMode {
         // --- Pedro Pathing ---
         {
             follower = Constants.createFollower(hardwareMap);
-            poseArranque = elegirPoseArranque();
+            poseArranque = poseDeArranque();
             follower.setPose(poseArranque);
 
             hive = new HiveSubsystem(follower::pose);
             hive.setAlliance(ALIANZA_ROJA ? HiveSubsystem.Alliance.RED : HiveSubsystem.Alliance.BLUE);
         }
 
-        if (DIBUJAR_CAMPO) DibujoPanels.init();
+        DibujoPanels.init(); // siempre: así puedes prender DIBUJAR_CAMPO desde Panels a medio partido
 
         shot = new shooter(hardwareMap);
         angle = new Angulador(hardwareMap);
         g1 = new GamepadEx(gamepad1);
         g2 = new GamepadEx(gamepad2);
         t = new Turrent(hardwareMap);
+        alCrearTorreta();
         spin = new Spindexer(hardwareMap);
         intake = new Intake(hardwareMap);
         interp = new Interpolation(angle, shot);
@@ -291,6 +302,7 @@ public class Teolop extends CommandOpMode {
         }
         follower.localizer.update();
         panelsTelemetry.debug("INIT - Pose del autónomo", PoseCompartida.obtener() != null && USAR_POSE_AUTONOMO);
+        telemetriaInit();
         panelsTelemetry.debug("INIT - X", follower.localizer.pose().x());
         panelsTelemetry.debug("INIT - Y", follower.localizer.pose().y());
         panelsTelemetry.debug("INIT - Heading (deg)", Math.toDegrees(follower.localizer.pose().heading()));
@@ -389,5 +401,6 @@ public class Teolop extends CommandOpMode {
         }
 
         panelsTelemetry.update(telemetry);
+        alTerminarCiclo();
     }
 }

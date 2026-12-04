@@ -172,6 +172,12 @@ pre{margin:0;background:var(--surface-2);border:1px solid var(--line);border-rad
           <div class="field"><label for="sy">Y</label><input type="number" id="sy" step="0.5"></div>
           <div class="field"><label for="sh">Heading °</label><input type="number" id="sh" step="5"></div>
         </div>
+        <div class="btns" style="margin-top:8px">
+          <button class="btn sm" id="tSafe" aria-pressed="false">Poses seguras</button>
+          <button class="btn sm" id="snapSafe">Ajustar a la más cercana</button>
+          <button class="btn sm" id="tercerFomi">MAMUT en el 3er fomi</button>
+        </div>
+        <p class="note" id="safeInfo"></p>
         <div class="field" style="margin-top:8px"><label>Comandos al inicio</label>
           <div id="startCmdList" style="display:flex;flex-direction:column;gap:8px"></div>
           <div class="btns" style="margin-top:4px">
@@ -742,6 +748,43 @@ function hitHandle(w){
   return null;
 }
 function hitPath(w){ if (!cache) build(); var best=-1, bd=2.5; cache.segs.forEach(function(s){ s.smp.forEach(function(q){ var d=Math.hypot(q.x-w.x,q.y-w.y); if (d<bd){ bd=d; best=s.i; } }); }); return best; }
+/* ===== Poses seguras: robot pegado a una pared con un lado en una unión de losetas (cada 24 in) ===== */
+function safePoses(){
+  var h=S.robotSize/2, out=[], seen={};
+  function add(x,y,wall){ var k=x.toFixed(2)+','+y.toFixed(2); if (seen[k]) return; seen[k]=1; out.push({x:Math.round(x*100)/100,y:Math.round(y*100)/100,wall:wall}); }
+  var along=[];
+  for (var k=0;k<=6;k++){ [24*k+h,24*k-h].forEach(function(a){ if (a>=h-1e-6 && a<=144-h+1e-6) along.push(a); }); }
+  along.forEach(function(a){ add(a,h,'abajo'); add(a,144-h,'arriba'); add(h,a,'izquierda'); add(144-h,a,'derecha'); });
+  return out;
+}
+function nearestSafe(x,y){ var best=null, bd=Infinity; safePoses().forEach(function(p){ var d=Math.hypot(p.x-x,p.y-y); if (d<bd){ bd=d; best=p; } }); return best; }
+function round90(h){ return norm180(Math.round(h/90)*90); }
+function safeDescribe(st){
+  var h=S.robotSize/2, tol=0.15, w=[];
+  if (Math.abs(st.y-h)<tol) w.push('la pared de abajo (audiencia)');
+  if (Math.abs(st.y-(144-h))<tol) w.push('la pared de arriba');
+  if (Math.abs(st.x-h)<tol) w.push('la pared izquierda');
+  if (Math.abs(st.x-(144-h))<tol) w.push('la pared derecha');
+  if (!w.length) return 'No es pose segura: el robot no toca ninguna pared. Usa "Ajustar a la más cercana".';
+  var seam=[];
+  function edges(c,eje){ var lo=c-h, hi=c+h; [lo,hi].forEach(function(e){ var r=Math.round(e/24)*24; if (Math.abs(e-r)<tol && r>0 && r<144) seam.push('lado en la unión '+eje+'='+r); }); }
+  if (w.some(function(t){ return t.indexOf('abajo')>=0||t.indexOf('arriba')>=0; })) edges(st.x,'X');
+  if (w.some(function(t){ return t.indexOf('izquierda')>=0||t.indexOf('derecha')>=0; })) edges(st.y,'Y');
+  var hOk=Math.abs(norm180(st.h)-round90(st.h))<0.5;
+  var txt='Pegado a '+w.join(' y ')+(seam.length?', '+seam.join(', '):'')+'. Heading '+Math.round(st.h)+'°';
+  return txt+(hOk?'.':' (no es múltiplo de 90°: difícil de alinear a mano).');
+}
+function renderSafeInfo(){ var el=$('safeInfo'); if (el) el.textContent=safeDescribe(S.doc.start); }
+function drawSafe(){
+  if (!S.safe) return;
+  var h=S.robotSize/2*scale, st=S.doc.start;
+  safePoses().forEach(function(p){
+    var on=Math.abs(p.x-st.x)<0.15&&Math.abs(p.y-st.y)<0.15;
+    ctx.globalAlpha=on?0.9:0.35; ctx.strokeStyle=on?C['--start']:C['--honey']; ctx.lineWidth=(on?2:1)*dpr; ctx.setLineDash(on?[]:[3*dpr,3*dpr]);
+    ctx.strokeRect(X(p.x)-h,Y(p.y)-h,2*h,2*h); ctx.setLineDash([]);
+    ctx.globalAlpha=1; circle(p.x,p.y,1.3,on?C['--start']:C['--honey'],C['--surface'],1);
+  });
+}
 function addPathAt(w){
   pushUndo(); var prev=S.doc.paths.length?S.doc.paths[S.doc.paths.length-1]:null;
   var h=prev?(prev.mode==='linear'?prev.h1:(prev.mode==='constant'?prev.hc:0)):S.doc.start.h;
@@ -751,6 +794,7 @@ function addPathAt(w){
 cv.addEventListener('pointerdown',function(e){
   var w=evtWorld(e); cv.focus({preventScroll:true});
   if (S.ruler){ rulerLine={a:{x:w.x,y:w.y},b:{x:w.x,y:w.y}}; drag={type:'ruler'}; cv.setPointerCapture(e.pointerId); return; }
+  if (S.safe){ var sp=nearestSafe(w.x,w.y); if (sp && Math.hypot(sp.x-w.x,sp.y-w.y)<3){ editDoc(function(){ S.doc.start.x=sp.x; S.doc.start.y=sp.y; S.doc.start.h=round90(S.doc.start.h); }); flash('Inicio en pose segura ('+sp.x+', '+sp.y+')'); return; } }
   var hh=hitHandle(w);
   if (hh){ pushUndo(); drag={type:'handle',h:hh}; if (hh.i!=null && hh.i!==S.sel){ S.sel=hh.i; renderAll(); } }
   else if (S.addMode||e.shiftKey){ if (w.x>=0&&w.x<=144&&w.y>=0&&w.y<=144) addPathAt(w); else flash('Haz clic dentro de la cancha (0 a 144 in)'); }
@@ -829,7 +873,7 @@ function renderList(){
 }
 function movePath(i,d){ var j=i+d; if (j<0||j>=S.doc.paths.length) return; pushUndo(); var a=S.doc.paths; var t=a[i]; a[i]=a[j]; a[j]=t; S.sel=j; afterDocChange(); }
 function renderInputs(){
-  var st=S.doc.start; setVal('sx',st.x); setVal('sy',st.y); setVal('sh',st.h);
+  var st=S.doc.start; setVal('sx',st.x); setVal('sy',st.y); setVal('sh',st.h); renderSafeInfo();
   startCmds(); renderCmds(st,'startCmdList',true);
   var p=S.doc.paths[S.sel], has=!!p;
   $('selSec').hidden=!has; $('selEmpty').hidden=has;
@@ -929,6 +973,9 @@ $('delCtrl').addEventListener('click',function(){ var p=P(); if (p && p.ctrl.len
 $('toEnd').addEventListener('click',function(){ stopPlay(); if (!cache) build(); setT(cache.total); });
 $('toStart').addEventListener('click',function(){ stopPlay(); setT(0); });
 $('addMode').addEventListener('click',function(){ S.addMode=!S.addMode; if (S.addMode){ S.ruler=false; $('tRuler').setAttribute('aria-pressed',false); } this.setAttribute('aria-pressed',S.addMode); setMsg(); cv.focus({preventScroll:true}); });
+$('tSafe').addEventListener('click',function(){ S.safe=!S.safe; this.setAttribute('aria-pressed',S.safe); flash(S.safe?'Clic en un cuadro para poner ahí el inicio':'Poses seguras ocultas'); });
+$('tercerFomi').addEventListener('click',function(){ var h=S.robotSize/2, st=S.doc.start; editDoc(function(){ st.x=Math.round((48+h)*100)/100; st.y=Math.round(h*100)/100; st.h=round90(st.h); }); flash('MAMUT en el 3er fomi (lado izquierdo en la unión X=48, pegado a la pared de abajo): ('+S.doc.start.x+', '+S.doc.start.y+', '+Math.round(S.doc.start.h)+'°)'); });
+$('snapSafe').addEventListener('click',function(){ var st=S.doc.start, sp=nearestSafe(st.x,st.y); editDoc(function(){ st.x=sp.x; st.y=sp.y; st.h=round90(st.h); }); flash('Inicio ajustado a ('+sp.x+', '+sp.y+', '+Math.round(S.doc.start.h)+'°)'); });
 $('tRuler').addEventListener('click',function(){ S.ruler=!S.ruler; if (S.ruler){ S.addMode=false; $('addMode').setAttribute('aria-pressed',false); } else rulerLine=null; this.setAttribute('aria-pressed',S.ruler); setMsg(); });
 $('tGrid').addEventListener('click',function(){ S.grid=!S.grid; this.setAttribute('aria-pressed',S.grid); save(); });
 $('tGhost').addEventListener('click',function(){ S.ghost=!S.ghost; this.setAttribute('aria-pressed',S.ghost); save(); });
@@ -943,7 +990,7 @@ $('mirApply').addEventListener('click',function(){
   setT(0); afterDocChange(); flash('Rutas convertidas para la alianza '+(S.alliance==='RED'?'roja':'azul'));
 });
 $('fire').addEventListener('click',fire); $('fire2').addEventListener('click',fire);
-$('rSize').addEventListener('input',function(){ var v=parseFloat(this.value); if (!isNaN(v)){ S.robotSize=Math.max(10,Math.min(24,v)); save(); } });
+$('rSize').addEventListener('input',function(){ var v=parseFloat(this.value); if (!isNaN(v)){ S.robotSize=Math.max(10,Math.min(24,v)); save(); renderSafeInfo(); } });
 $('undo').addEventListener('click',undo); $('redo').addEventListener('click',redo);
 $('play').addEventListener('click',togglePlay);
 $('loop').addEventListener('click',function(){ S.loop=!S.loop; this.setAttribute('aria-pressed',S.loop); });
@@ -1074,7 +1121,7 @@ function frame(t){
   prev={x:S.x,y:S.y,h:S.h};
   hivePeriodic(); tiroPeriodic(); turretPeriodic(); updateBalls(dt); S.spin+=dt*1.5;
   var s=scale; scale=s*dpr; ctx.setTransform(1,0,0,1,0,0);
-  drawField(); drawHives(); drawPaths(); drawRobotAndTurret(); drawBalls(); drawRuler();
+  drawField(); drawSafe(); drawHives(); drawPaths(); drawRobotAndTurret(); drawBalls(); drawRuler();
   scale=s;
   updateReadouts();
   requestAnimationFrame(frame);

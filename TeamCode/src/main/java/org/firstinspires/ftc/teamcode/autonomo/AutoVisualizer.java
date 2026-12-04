@@ -14,7 +14,7 @@ import com.seattlesolvers.solverslib.command.SequentialCommandGroup;
 import com.seattlesolvers.solverslib.pedroCommand.FollowPathCommand;
 
 import org.firstinspires.ftc.teamcode.pedroPathing.Constants;
-import org.firstinspires.ftc.teamcode.utilidades.PoseCompartida;
+import org.firstinspires.ftc.teamcode.utilidades.EstadoGuardado;
 
 /**
  * Autónomo con la ruta del visualizador de Pedro (visualizer.pedropathing.com).
@@ -62,8 +62,8 @@ public class AutoVisualizer extends CommandOpMode {
         super.run();
         follower.update();
 
-        // Guarda la pose para que el Teolop empiece donde terminó el autónomo
-        PoseCompartida.guardar(follower.pose());
+        // Guarda la pose (y la torreta) en un archivo para que el TeleOp empiece donde terminó el autónomo
+        EstadoGuardado.guardar(follower.pose(), null);
 
         panelsTelemetry.debug("X", follower.pose().x());
         panelsTelemetry.debug("Y", follower.pose().y());

@@ -75,6 +75,18 @@ public final class DibujoPanels {
         circulo(x, y, 2, PanelsField.INSTANCE.getTRANSPARENT(), MIEL, 2);
     }
 
+    /** Dibuja todo de una vez (hives, robot y torreta) y lo envía. Para los autónomos. */
+    public static void dibujarTodo(com.pedropathing.math.Pose r, double anguloTorreta,
+                                   HiveSubsystem.Alliance alianza, HiveSubsystem.Hive actual) {
+        hives(alianza, actual);
+        robot(r.x(), r.y(), r.heading());
+        double[] piv = PoseMath.rot(r.heading(),
+                org.firstinspires.ftc.teamcode.utilidades.TurretConstants.PIVOT_FWD,
+                org.firstinspires.ftc.teamcode.utilidades.TurretConstants.PIVOT_LEFT);
+        torreta(r.x() + piv[0], r.y() + piv[1], r.heading() + anguloTorreta);
+        enviar();
+    }
+
     /** Envía el dibujo a Panels. Llamar una vez por ciclo, al final. */
     public static void enviar() {
         field.update();

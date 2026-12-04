@@ -19,7 +19,7 @@ import com.seattlesolvers.solverslib.pedroCommand.FollowPathCommand;
 
 import org.firstinspires.ftc.robotcore.external.navigation.AngleUnit;
 import org.firstinspires.ftc.teamcode.pedroPathing.Constants;
-import org.firstinspires.ftc.teamcode.utilidades.PoseCompartida;
+import org.firstinspires.ftc.teamcode.utilidades.EstadoGuardado;
 
 /**
  * Prueba sencilla: empieza en (0, 0) mirando a 0°, avanza (o se desliza, con LATERAL) DISTANCIA pulgadas en línea recta
@@ -93,8 +93,8 @@ public class AutoRecta extends CommandOpMode {
         super.run();
         follower.update();
 
-        // Guarda la pose para que el Teolop empiece donde terminó el autónomo
-        PoseCompartida.guardar(follower.pose());
+        // Guarda la pose (y la torreta) en un archivo para que el TeleOp empiece donde terminó el autónomo
+        EstadoGuardado.guardar(follower.pose(), null);
 
         panelsTelemetry.debug("Destino X", adelante.x());
         panelsTelemetry.debug("Destino Y", adelante.y());

@@ -86,6 +86,14 @@ public class Turrent extends SubsystemBase {
         return INVERT_ENCODER ? -rad : rad;
     }
 
+    /**
+     * Restaura el ángulo guardado: hace que la posición ACTUAL de la torreta valga "ticks" desde su cero.
+     * Se usa al empezar el TeleOp después del autónomo (la torreta no debe moverse a mano entre los dos).
+     */
+    public void restaurarTicks(int ticks) {
+        zeroTicks = enc.getCurrentPosition() - ticks;
+    }
+
     /** Ticks crudos del encoder desde el cero (para diagnosticar). */
     public int getTicks() {
         return enc.getCurrentPosition() - zeroTicks;

@@ -17,7 +17,7 @@ import com.seattlesolvers.solverslib.pedroCommand.FollowPathCommand;
 
 import org.firstinspires.ftc.robotcore.external.navigation.AngleUnit;
 import org.firstinspires.ftc.teamcode.pedroPathing.Constants;
-import org.firstinspires.ftc.teamcode.utilidades.PoseCompartida;
+import org.firstinspires.ftc.teamcode.utilidades.EstadoGuardado;
 
 /**
  * Autónomo de prueba: ruta generada con el simulador BIOBUZZ.
@@ -88,8 +88,8 @@ public class AutoPrueba extends CommandOpMode {
         // El follower se actualiza en cada ciclo
         follower.update();
 
-        // Guarda la pose para que el Teolop empiece donde terminó el autónomo
-        PoseCompartida.guardar(follower.pose());
+        // Guarda la pose (y la torreta) en un archivo para que el TeleOp empiece donde terminó el autónomo
+        EstadoGuardado.guardar(follower.pose(), null);
 
         panelsTelemetry.debug("X", follower.pose().x());
         panelsTelemetry.debug("Y", follower.pose().y());

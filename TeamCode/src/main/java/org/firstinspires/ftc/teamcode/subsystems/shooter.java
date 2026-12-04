@@ -23,9 +23,9 @@ public class shooter extends SubsystemBase {
 
     // ---- PIDF del hub ----
     /** Potencia base según la velocidad pedida (el "kV" del hub). */
-    public static double F = 27;
+    public static double F = 34;
     /** Corrige el error de velocidad. Si tarda en recuperarse entre tiros, súbelo; si oscila, bájalo. */
-    public static double P = 6;
+    public static double P = 25;
     /** Quita el error que queda al final (si se queda unas RPM abajo). Poquito: mucho hace que se pase. */
     public static double I = 0.12;
     /** Frena las oscilaciones. Normalmente 0. */
