@@ -22,9 +22,9 @@ public class Angulador extends SubsystemBase {
     private final Servo s1;
 
     /** Posición de "cero" del angulador (botón Y del gamepad 2). */
-    public static double POS_CERO = 0.05;
+    public static double POS_CERO = 0.0;
     /** Posición a la que va con X del gamepad 2. Cámbiala en Panels y presiona X. */
-    public static double POS_BOTON = 0.11;
+    public static double POS_BOTON = 0.0;
     /** Dirección del servo. */
     public static boolean INVERTIR_SERVO = false;
 
@@ -40,7 +40,7 @@ public class Angulador extends SubsystemBase {
     public static double TOL = 0.004;
 
     // Posiciones de los botones (0 a 1). Se cambian en vivo desde Panels.
-    public static double POS_HOME = 0.5;   // al soltar DPAD_UP / DPAD_DOWN (gamepad 1)
+    public static double POS_HOME = 0.0;   // al soltar DPAD_UP / DPAD_DOWN (gamepad 1)
     public static double POS_B = 0.02;
     public static double POS_UP = 0.07;    // DPAD_UP (gamepad 1)
     public static double POS_DOWN = 0.15;  // DPAD_DOWN (gamepad 1)
