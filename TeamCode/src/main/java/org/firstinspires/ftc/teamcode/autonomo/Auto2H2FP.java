@@ -3,6 +3,7 @@ package org.firstinspires.ftc.teamcode.autonomo;
 import static com.pedropathing.api.Paths.curve;
 import static com.pedropathing.api.Paths.line;
 
+import com.bylazar.configurables.annotations.Configurable;
 import com.bylazar.telemetry.PanelsTelemetry;
 import com.bylazar.telemetry.TelemetryManager;
 import com.pedropathing.api.PoseFactory;
@@ -24,6 +25,7 @@ import org.firstinspires.ftc.teamcode.pedroPathing.Constants;
 import org.firstinspires.ftc.teamcode.subsystems.Angulador;
 import org.firstinspires.ftc.teamcode.subsystems.HiveSubsystem;
 import org.firstinspires.ftc.teamcode.subsystems.Intake;
+import org.firstinspires.ftc.teamcode.subsystems.Rampa;
 import org.firstinspires.ftc.teamcode.subsystems.Rutinas;
 import org.firstinspires.ftc.teamcode.subsystems.Spindexer;
 import org.firstinspires.ftc.teamcode.subsystems.Turrent;
@@ -35,8 +37,14 @@ import org.firstinspires.ftc.teamcode.utilidades.EstadoGuardado;
  * Autónomo 2H-2F-P (alianza roja), ruta del simulador BIOBUZZ.
  * Coloca el robot en (63, 10) mirando a 180° y la TORRETA MIRANDO AL FRENTE antes de darle INIT.
  */
+@Configurable
 @Autonomous(name = "Auto 2H-2F-P (Rojo)", group = "Autos")
 public class Auto2H2FP extends CommandOpMode {
+    /** Tiempo extra recogiendo en la flower, después de llegar y retroceder (ms). Antes 500. */
+    public static long TIEMPO_INTAKE_FLOWER_MS = 1000;
+    /** Tiempo recogiendo al final de la ruta 5, antes del último tiro (ms). Antes 500. */
+    public static long TIEMPO_INTAKE_2_MS = 1200;
+
     private Follower follower;
     private ElapsedTime relojInit;
     /** Segundos de INIT en los que se mantiene la pose inicial (tiempo de calibración del Pinpoint). */
@@ -49,6 +57,7 @@ public class Auto2H2FP extends CommandOpMode {
     private Turrent torreta;
     private Spindexer spin;
     private Intake intake;
+    private Rampa rampa;
     private Interpolation interp;
     private Rutinas rutinas;
     private TiroEnMovimiento tiro;
@@ -57,11 +66,16 @@ public class Auto2H2FP extends CommandOpMode {
     // Se usa 180 en vez de -180 (es el mismo ángulo) para no confundir el giro.
     private final PoseFactory p = PoseFactory.degrees();
     private final Pose startPose = p.of(63, 10, 180);
-    private final Pose ruta2End = p.of(24, 48, 180);
-    private final Pose ruta8End = p.of(12, 48, 180);
+    private final Pose ruta2End = p.of(25, 48, 180);
+    // Ajustado a MAMUT y a la FLOWER: mirando a 180° la rampa del intake sobresale 13.12 in al frente.
+    // En x = 14.5 la rampa quedaba a 1.4 in de la pared, pero la base de la flower sobresale más que eso:
+    // en el video el robot la empuja y luego, al girar pegado a ella, se tambalea. Igual que en los otros
+    // autónomos (que llegan a x = 20), ahora queda ~7 in libres frente a la pared.
+    private final Pose ruta8End = p.of(15, 48, 180);   // antes (12, 48) y luego (14.5, 48)
     private final Pose ruta3End = p.of(31.8, 64.3, 90);
     private final Pose ruta4End = p.of(48, 125, 90);
-    private final Pose ruta5End = p.of(48, 130, 90);
+    // Mirando a 90° la rampa llegaba a 143.1 in (0.9 in de la pared): con cualquier pasada chocaba.
+    private final Pose ruta5End = p.of(48, 134.0, 90);  // antes (48, 130)
     private final Pose ruta6End = p.of(10, 120, 90);
 
     private Path ruta2, ruta8, ruta3, ruta4, ruta5, ruta6;
@@ -72,7 +86,7 @@ public class Auto2H2FP extends CommandOpMode {
         // Ruta 1 se quitó: empezaba y terminaba en el mismo punto (el robot dispara desde donde arranca).
         ruta2 = curve(startPose, p.of(26, 29.1, 0), ruta2End).constant(r(180));
         ruta8 = line(ruta2End, ruta8End).constant(r(180));
-        ruta3 = line(ruta8End, ruta3End).linear(r(180), r(90));
+        ruta3 = line(ruta8End, ruta3End).linear(r(180), r(90), PasosAuto.FIN_GIRO);
         ruta4 = curve(ruta3End, p.of(23, 113.3, 0), ruta4End).constant(r(90));
         ruta5 = line(ruta4End, ruta5End).constant(r(90));
         ruta6 = curve(ruta5End, p.of(21, 113.8, 0), ruta6End).constant(r(90));
@@ -94,6 +108,7 @@ public class Auto2H2FP extends CommandOpMode {
         torreta = new Turrent(hardwareMap); // la torreta debe estar mirando al frente aquí
         spin = new Spindexer(hardwareMap);
         intake = new Intake(hardwareMap);
+        rampa = new Rampa(hardwareMap);
         interp = new Interpolation(angle, shot);
         rutinas = new Rutinas(shot, spin, angle, interp, intake);
 
@@ -110,22 +125,25 @@ public class Auto2H2FP extends CommandOpMode {
                 // El Pinpoint se recalibra al iniciar y puede borrar la pose: se vuelve a poner al dar START
                 new InstantCommand(() -> follower.setPose(startPose)),
                 rutinas.AutoShotMovimiento(tiro, torreta) /* 4 pieza(s) */,
-                new FollowPathCommand(follower, ruta2),
-                new FollowPathCommand(follower, ruta8),
-                intake.IntakeOn(),
-                new WaitCommand(500),
-                intake.IntakeOff(),
+                // Baja la rampita MIENTRAS va hacia la flower (no gasta tiempo extra). Se queda abajo para los dos intakes.
+                new FollowPathCommand(follower, ruta2).alongWith(rampa.BajarCmd()),
+                rutinas.IntakeRutinaOn(), // prendido ANTES de llegar, para recoger durante la sacudida
+                // Flower: llega de golpe, retrocede recogiendo; spindexer cascabelea y luego normal (ver PasosAuto)
+                PasosAuto.llegarAFlower(follower, rutinas, ruta2End, ruta8End, r(180)),
+                new WaitCommand(TIEMPO_INTAKE_FLOWER_MS),
+                rutinas.IntakeRutinaOff(),
                 new FollowPathCommand(follower, ruta3).alongWith(
-                        new SequentialCommandGroup(new WaitCommand(171), intake.IntakeOff())),
+                        new SequentialCommandGroup(new WaitCommand(171), rutinas.IntakeRutinaOff())),
                 // holdEnd + hold: se queda quieto en la pose final mientras dispara
                 new FollowPathCommand(follower, ruta4, true),
                 new InstantCommand(() -> follower.hold(ruta4End)),
+                PasosAuto.asentar(),
                 rutinas.AutoShotMovimiento(tiro, torreta) /* 4 pieza(s) */,
                 new FollowPathCommand(follower, ruta5, true).alongWith(
-                        new SequentialCommandGroup(new WaitCommand(83), intake.IntakeOn())),
+                        new SequentialCommandGroup(new WaitCommand(83), rutinas.IntakeRutinaOn())),
                 new InstantCommand(() -> follower.hold(ruta5End)),
-                new WaitCommand(500),
-                intake.IntakeOff(),
+                new WaitCommand(TIEMPO_INTAKE_2_MS),
+                rutinas.IntakeRutinaOff(),
                 rutinas.AutoShotMovimiento(tiro, torreta) /* 4 pieza(s) */,
                 new FollowPathCommand(follower, ruta6),
                 new WaitCommand(500)
@@ -158,6 +176,12 @@ public class Auto2H2FP extends CommandOpMode {
         panelsTelemetry.debug("Heading (deg)", Math.toDegrees(AngleUnit.normalizeRadians(follower.pose().heading())));
         panelsTelemetry.debug("Siguiendo ruta", follower.following());
         panelsTelemetry.debug("DistHive", tiro.getDistancia());
+        // Para revisar la interpolación de tiro en el autónomo
+        panelsTelemetry.debug("Tabla RPM", interp.getRpm(tiro.getDistancia()));
+        panelsTelemetry.debug("Tabla angulador", interp.getAngulador(tiro.getDistancia()));
+        panelsTelemetry.debug("RpmObjetivo", shot.getTargetRpm());
+        panelsTelemetry.debug("velocity", shot.GetRpm());
+        panelsTelemetry.debug("AnguladorServo (0-1)", angle.getAngle());
         panelsTelemetry.debug("TorretaAngle (deg)", torreta.getAngleDeg());
         panelsTelemetry.update(telemetry);
 

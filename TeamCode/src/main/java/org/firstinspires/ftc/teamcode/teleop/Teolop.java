@@ -5,6 +5,7 @@ import org.firstinspires.ftc.teamcode.calculos.TiroEnMovimiento;
 import org.firstinspires.ftc.teamcode.pedroPathing.Constants;
 import org.firstinspires.ftc.teamcode.subsystems.Angulador;
 import org.firstinspires.ftc.teamcode.subsystems.Intake;
+import org.firstinspires.ftc.teamcode.subsystems.Rampa;
 import org.firstinspires.ftc.teamcode.subsystems.Rutinas;
 import org.firstinspires.ftc.teamcode.subsystems.Spindexer;
 import org.firstinspires.ftc.teamcode.subsystems.Turrent;
@@ -41,7 +42,7 @@ public class Teolop extends CommandOpMode {
     // Pose inicial de la ALIANZA ROJA: esquina 0,0 de la cancha mirando a 0° (marco Pedro, pulgadas).
     // En azul se usa la misma pose rotada 180° (la cancha BIOBUZZ es simétrica por rotación).
     // Misma pose inicial que el autónomo "Auto~/Library/Android/sdk/platform-tools/adb disconnect 192.168.43.1:5555 U Solo Hive (Rojo)": (60, 12) mirando a 180°.
-    public static double START_X = 60, START_Y = 8.75, START_HEADING_DEG = 90 ;
+    public static double START_X = 62.2, START_Y = 8.75, START_HEADING_DEG = 90 ;
     public static boolean ALIANZA_ROJA = true;
 
     /** Dibujar robot, torreta y hives en la pestaña Field de Panels (cancha BIOBUZZ de fondo). */
@@ -70,7 +71,7 @@ public class Teolop extends CommandOpMode {
     private double headingObjetivo = 0;
     private boolean girando = true;
     // Centro de la cancha para rotar a la alianza azul (sale de las coordenadas de los hives)
-    public static double CENTRO_X = 70.87, CENTRO_Y = 71.03;
+    public static double CENTRO_X = 71.25, CENTRO_Y = 62; // centro de rotación de los hives (antes 70.87, 71.03)
 
     /** true = si se corrió un autónomo antes, el Teolop empieza en la pose donde terminó ese autónomo. */
     public static boolean USAR_POSE_AUTONOMO = true;
@@ -121,6 +122,7 @@ public class Teolop extends CommandOpMode {
     Turrent t;
     Spindexer spin;
     Intake intake;
+    Rampa rampa;
     Rutinas rutinas;
     Interpolation interp;
     TiroEnMovimiento tiro;
@@ -150,6 +152,7 @@ public class Teolop extends CommandOpMode {
         alCrearTorreta();
         spin = new Spindexer(hardwareMap);
         intake = new Intake(hardwareMap);
+        rampa = new Rampa(hardwareMap);
         interp = new Interpolation(angle, shot);
 
         rutinas = new Rutinas(shot, spin, angle, interp, intake);
@@ -252,12 +255,17 @@ public class Teolop extends CommandOpMode {
         // GAMEPAD 2 - Y: CALIBRAR angulador -> manda el servo a POS_CERO para montar el brazo
         g2.getGamepadButton(GamepadKeys.Button.Y).whenActive(angle.IrACero());
 
+        // GAMEPAD 2 - RB: sube la rampa (por tiempo) / LB: baja la rampa (por tiempo)
+        g2.getGamepadButton(GamepadKeys.Button.RIGHT_BUMPER).whenActive(rampa.SubirCmd());
+        g2.getGamepadButton(GamepadKeys.Button.LEFT_BUMPER).whenActive(rampa.BajarCmd());
+
         // GAMEPAD 2 - X: manda el angulador a POS_BOTON (0 a 1, se cambia en Panels -> Angulador)
         g2.getGamepadButton(GamepadKeys.Button.X).whenActive(angle.MoveToServo(() -> Angulador.POS_BOTON));
 
-        // GAMEPAD 1 - RB: intake con anti-trabe mientras lo mantengas
-        //   (intake a la velocidad de disparo, spindexer alternando cada 250 ms entre +0.20 y -0.20)
-        g1.getGamepadButton(GamepadKeys.Button.RIGHT_BUMPER).whenHeld(rutinas.IntakeAntiTrabe());
+        // GAMEPAD 1 - RB: intake normal mientras lo mantengas (intake + spindexer en UN solo sentido)
+        g1.getGamepadButton(GamepadKeys.Button.RIGHT_BUMPER).whenHeld(rutinas.IntakeNormal());
+        // GAMEPAD 1 - LB: DESATORAR mientras lo mantengas (intake + spindexer alternando +0.20 / -0.20 cada 250 ms)
+        g1.getGamepadButton(GamepadKeys.Button.LEFT_BUMPER).whenHeld(rutinas.IntakeAntiTrabe());
 
         // GAMEPAD 1 - B: disparo con TABLA (RPM y angulador según la distancia al hive)
         if (tiroMovimiento != null) {
@@ -278,15 +286,13 @@ public class Teolop extends CommandOpMode {
         // Angulador: posiciones en Angulador (POS_B, POS_UP, POS_DOWN, POS_HOME), se cambian en Panels
         // (B del gamepad 1 ahora es el disparo con tabla; POS_B ya no tiene botón)
 
-        g1.getGamepadButton(GamepadKeys.Button.DPAD_UP)
-                .whenActive(angle.MoveToServo(() -> Angulador.POS_UP))
-                .whenInactive(angle.MoveToServo(() -> Angulador.POS_HOME));
-        g1.getGamepadButton(GamepadKeys.Button.DPAD_DOWN)
-                .whenActive(angle.MoveToServo(() -> Angulador.POS_DOWN))
-                .whenInactive(angle.MoveToServo(() -> Angulador.POS_HOME));
+        // GAMEPAD 1 - DPAD arriba: sube la rampa / DPAD abajo: baja la rampa (por tiempo).
+        // (Antes movían el angulador a POS_UP / POS_DOWN; ahora el angulador lo pone la tabla al disparar.)
+        g1.getGamepadButton(GamepadKeys.Button.DPAD_UP).whenActive(rampa.SubirCmd());
+        g1.getGamepadButton(GamepadKeys.Button.DPAD_DOWN).whenActive(rampa.BajarCmd());
 
         // Bumpers: control manual mientras los mantengas; al soltar vuelve a apuntar al hive (con Pedro)
-        g1.getGamepadButton(GamepadKeys.Button.LEFT_BUMPER).whenHeld(Commands.run(() -> t.setTargetDeg(120), t));
+        // (LB del gamepad 1 ahora es desatorar; la torreta a +120° ya no tiene botón)
         // (RB del gamepad 1 ahora es el intake anti-trabe; la torreta a -120 ya no tiene botón)
     }
 

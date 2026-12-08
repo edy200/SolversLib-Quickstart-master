@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Práctica de programación</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: un cuaderno de entrenamiento de equipo de robótica, directo y con ánimo.
+   IDEA: tarjetas de reto como las de un pit de competencia, con nivel y tema.
+   PICTURE: el robot MAMUT dibujado como diagrama de subsistemas que sirve de índice.
+   COLOUR and TYPE: blanco, tinta casi negra, amarillo polen y rojo alianza; Figtree + JetBrains Mono.
+   LAYOUT: encabezado con el diagrama, filtros por tema, lista de retos con respuesta desplegable. */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0e1116);--ink:light-dark(#10131a,#eceef2);--mute:light-dark(#5a6070,#a3a9b6);--line:light-dark(#e3e5ea,#262b35);--card:light-dark(#f7f8fa,#151a22);--pollen:#ffb400;--red:#e6261f;--blue:#0a5cff;--green:#00a05a}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Figtree,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(28px,4vw,56px) max(5vw,16px);max-width:1240px;margin:0 auto}
+h1{font:800 clamp(32px,5vw,48px)/1.05 Figtree,sans-serif;margin:0 0 12px;text-wrap:balance}
+h2{font:800 24px/1.2 Figtree,sans-serif;margin:0 0 12px}
+.lead{color:var(--mute);max-width:62ch;margin:0}
+.top{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:32px;align-items:center}
+.fig{position:relative;min-height:300px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.bar{display:flex;flex-wrap:wrap;gap:8px;margin:20px 0 8px}
+.bar button{min-height:44px;padding:0 16px;border-radius:22px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:600 15px Figtree,sans-serif;cursor:pointer}
+.bar button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.bar button:focus-visible,.q summary:focus-visible{outline:3px solid var(--pollen);outline-offset:2px}
+.prog{display:flex;align-items:center;gap:12px;color:var(--mute);font-size:14px;margin-bottom:20px}
+.meter{flex:1;max-width:320px;height:10px;border-radius:5px;background:var(--line);overflow:hidden}.meter>i{display:block;height:100%;background:var(--green);width:0}
+.list{display:grid;gap:14px}
+.q{border:1px solid var(--line);border-radius:14px;background:var(--card);padding:18px 20px}
+.q header{display:flex;gap:10px;align-items:flex-start}
+.q .n{flex:none;font:600 13px 'JetBrains Mono',monospace;color:var(--mute);padding-top:3px;width:2.4em}
+.q h3{font:600 17px/1.4 Figtree,sans-serif;margin:0;flex:1}
+.tags{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0 0 2.9em}
+.tag{font-size:13px;padding:2px 10px;border-radius:11px;background:var(--line);color:var(--ink)}
+.lvl1{background:#00a05a22}.lvl2{background:#ffb40033}.lvl3{background:#e6261f22}
+pre{overflow-x:auto;background:light-dark(#10131a,#0a0d12);color:#eceef2;border-radius:10px;padding:12px 14px;font:14px/1.5 'JetBrains Mono',monospace;margin:12px 0 0 2.9em}
+code{font-family:'JetBrains Mono',monospace;font-size:.92em;overflow-wrap:anywhere}
+details{margin:12px 0 0 2.9em}
+summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center;color:var(--blue)}
+details>div{border-left:3px solid var(--pollen);padding:4px 0 4px 14px;color:var(--ink)}
+.done{display:flex;align-items:center;gap:8px;margin:10px 0 0 2.9em;font-size:14px;color:var(--mute);min-height:44px}
+.done input{width:22px;height:22px;accent-color:var(--green)}
+.note{font-size:13px;color:var(--mute);margin-top:28px}
+@media(max-width:700px){.top{grid-template-columns:1fr}.fig{min-height:240px}.tags,pre,details,.done{margin-left:0}}
+@media(prefers-reduced-motion:no-preference){.meter>i{transition:width .3s}}
+</style>
+</head>
+<body>
+<section class="band top">
+  <div>
+    <h1>Práctica de programación del equipo</h1>
+    <p class="lead">Retos basados en el código real de MAMUT: Java, comandos de SolversLib, Pedro Pathing y control. Intenta cada uno antes de abrir la respuesta y marca los que ya dominas.</p>
+  </div>
+  <div class="fig" aria-hidden="true"><svg id="robot"></svg></div>
+</section>
+<section class="band" style="padding-top:0">
+  <div class="bar" id="bar" role="group" aria-label="Filtrar por tema"></div>
+  <div class="prog"><span id="cuenta">0 de 0 dominados</span><div class="meter"><i id="m"></i></div></div>
+  <div class="list" id="list"></div>
+  <p class="note">Nivel: verde = básico, amarillo = intermedio, rojo = avanzado. Tu avance se guarda solo en este navegador.</p>
+</section>
+<script>
+{
+const temas=['Todos','Java','Comandos','Pedro','Control','Depuración'];
+const Q=[
+{t:'Java',l:1,q:'¿Qué diferencia hay entre una variable `static` y una normal? ¿Por qué todos los valores que cambiamos en Panels son `public static`?',a:'Una variable <code>static</code> pertenece a la clase, no a un objeto: hay una sola copia para todo el programa. Panels solo puede leer y cambiar campos <code>public static</code> de clases con <code>@Configurable</code>, por eso <code>shooter.KP</code> o <code>Rampa.TIEMPO_SUBIR_MS</code> se declaran así.'},
+{t:'Java',l:1,q:'¿Qué imprime este código?',c:'double rpm = 1950;\nint ticks = (int) (rpm * 28 / 60);\nSystem.out.println(ticks);',a:'<code>910</code>. 1950 × 28 / 60 = 910.0, y el <code>(int)</code> quita los decimales. Así convertimos RPM a ticks por segundo en el shooter.'},
+{t:'Java',l:2,q:'¿Qué hace `Math.max(0, Math.min(1, x))` y por qué lo usamos tanto?',a:'Limita <code>x</code> entre 0 y 1. Lo usamos para que nunca se mande a un motor o servo un valor fuera de rango, por ejemplo en <code>Angulador.limitar()</code> y en la potencia del shooter.'},
+{t:'Java',l:2,q:'Escribe un método `distancia(x1, y1, x2, y2)` que regrese la distancia entre dos puntos de la cancha.',a:'<pre>double distancia(double x1, double y1, double x2, double y2) {\n    return Math.hypot(x2 - x1, y2 - y1);\n}</pre><code>Math.hypot</code> calcula √(dx² + dy²). Así medimos la distancia de la torreta al hive.'},
+{t:'Java',l:3,q:'¿Por qué `Math.atan2(dy, dx)` es mejor que `Math.atan(dy / dx)` para apuntar la torreta?',a:'<code>atan</code> solo da ángulos entre −90° y 90° y falla si dx = 0. <code>atan2</code> usa el signo de dx y dy para dar el ángulo correcto en los 4 cuadrantes (−180° a 180°). Lo usa <code>PoseMath.turretAngleToTarget</code>.'},
+{t:'Comandos',l:1,q:'¿Qué diferencia hay entre `Commands.runOnce(...)` y `Commands.run(...)`?',a:'<code>runOnce</code> ejecuta una vez y termina. <code>run</code> se ejecuta en cada ciclo y nunca termina sola: hay que cancelarla o ponerla en un <code>race</code> o <code>deadline</code>.'},
+{t:'Comandos',l:2,q:'En el autónomo pusimos `rutinas.IntakeNormal()` dentro de un `alongWith` y el robot se quedó atorado. ¿Por qué?',a:'<code>alongWith</code> espera a que terminen todos los comandos. <code>IntakeNormal()</code> es un <code>runEnd</code> que nunca termina solo (es para mantener un botón), así que el grupo nunca acaba. Por eso en autónomo se usa <code>IntakeRutinaOn()</code>, que es instantáneo.'},
+{t:'Comandos',l:2,q:'¿Qué hace `deadline(A, B, C)` y en qué se diferencia de `race(A, B, C)`?',a:'En <code>deadline</code>, el grupo termina cuando termina <b>A</b> (el primero) y cancela a B y C. En <code>race</code>, termina cuando termina <b>cualquiera</b>. La rutina de disparo usa deadline: el tiempo de alimentar manda, y el spindexer y el intake se apagan al final.'},
+{t:'Comandos',l:3,q:'Escribe un comando que suba la rampa, espere 300 ms y la baje.',a:'<pre>Commands.sequence(\n    rampa.SubirCmd(),\n    Commands.waitMillis(300),\n    rampa.BajarCmd()\n);</pre>'},
+{t:'Comandos',l:3,q:'¿Para qué sirve `Commands.defer(...)` en `esperar()` de Rutinas?',a:'Crea el comando hasta que se ejecuta, no cuando se programa. Así, si cambias el tiempo en Panels, el siguiente tiro ya usa el valor nuevo.'},
+{t:'Pedro',l:1,q:'En el marco de Pedro, ¿hacia dónde apunta un heading de 90°?',a:'Hacia +Y: lejos de la audiencia. 0° es +X (derecha vista desde la audiencia) y los ángulos crecen en sentido antihorario.'},
+{t:'Pedro',l:2,q:'¿Por qué `linear(180°, -180°)` puede hacer que el robot dé una vuelta completa?',a:'180° y −180° son el mismo ángulo, pero si la interpolación no normaliza, cree que debe girar 360°. Por eso en los autónomos escribimos siempre 180 en lugar de −180.'},
+{t:'Pedro',l:2,q:'MAMUT mide 13.12 in al frente (con rampa), 7.56 atrás y 8.56 a cada lado. Si mira a 180° pegado a la pared izquierda, ¿cuál es su X?',a:'Mirando a 180°, el frente apunta a −X, hacia la pared izquierda. X = 13.12 in. Con menos de eso, la rampa estaría dentro de la pared.'},
+{t:'Pedro',l:3,q:'El Pinpoint tuner dio offsets distintos cada vez. ¿Qué debe pasar físicamente para que el cálculo sea correcto?',a:'Hay que girar el robot exactamente 180° sobre su centro, sin desplazarlo. El tuner toma cualquier movimiento como error de offset (offset = −desplazamiento ÷ 2). Por eso preferimos las medidas del CAD y las verificamos girando 3 vueltas.'},
+{t:'Control',l:1,q:'En un PIDF, ¿qué hace cada término: P, I, D y F?',a:'<b>F</b>: potencia base según la velocidad pedida. <b>P</b>: corrige según el error actual. <b>I</b>: corrige el error acumulado en el tiempo. <b>D</b>: frena según qué tan rápido cambia el error.'},
+{t:'Control',l:2,q:'El shooter oscila en ondas lentas: sube, baja, sube. ¿Qué término bajarías primero y por qué?',a:'El <b>I</b>. Acumula error mientras el flywheel acelera y luego lo hace pasarse. Por eso los equipos buenos usan I = 0 en el flywheel.'},
+{t:'Control',l:2,q:'Con KF = 0.000388 por tick/s, ¿qué potencia base pide el shooter para 1950 RPM?',a:'1950 RPM = 910 ticks/s. 910 × 0.000388 ≈ <b>0.353</b> de potencia antes de sumar el P.'},
+{t:'Control',l:3,q:'¿Por qué mandar la misma potencia a los dos motores del shooter funciona mejor que un PID en cada motor?',a:'Si cada motor tiene su propio PID y sus encoders marcan un poco distinto, uno acelera mientras el otro frena: se pelean y oscila. Con un encoder y una sola potencia para los dos, siempre empujan igual.'},
+{t:'Control',l:3,q:'La torreta da vueltas sin parar. Explica por qué cambiar solo `INVERT_ENCODER` lo causa y cambiar los dos flags juntos no.',a:'Si solo inviertes el encoder, el control cree que se acerca cuando se aleja: empuja más y nunca llega (retroalimentación positiva). Si inviertes encoder y servos juntos, el lazo sigue siendo correcto; solo cambia el sentido en que gira.'},
+{t:'Depuración',l:1,q:'Panels muestra `RpmS1 = 0` aunque la rueda gira. ¿Qué revisas primero?',a:'El cable del encoder de ese motor: suelto o en otro puerto. El código puede leer el otro motor (<code>ENCODER_DE = 2</code>) mientras se arregla.'},
+{t:'Depuración',l:2,q:'Al presionar B el angulador no sigue la tabla. ¿Qué 3 valores de Panels comparas?',a:'<code>DistVirtual</code> (¿es la distancia real?), <code>Tabla angulador</code> (¿cambia con la distancia?) y <code>AnguladorServo</code> (¿es igual a la tabla?). Así sabes si falla la pose, la tabla o algo que pisa el angulador.'},
+{t:'Depuración',l:3,q:'El autónomo llega 5 in desfasado. ¿Cómo distingues si es la colocación inicial, la escala de los pods o los offsets?',a:'Igual desde el inicio: colocación. Crece con la distancia: escala (tipo de pod). Aparece después de girar: offsets. Aparece después de un choque: patinaje. Prueba: empujar 48 in a mano y girar 3 vueltas en su lugar.'}
+];
+const nivel=['','Básico','Intermedio','Avanzado'];
+let filtro='Todos', hechos={};
+try{hechos=JSON.parse(localStorage.getItem('practica-hechos')||'{}')}catch(e){}
+const esc=s=>s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const md=s=>esc(s).replace(/`([^`]+)`/g,'<code>$1</code>');
+function guardar(){try{localStorage.setItem('practica-hechos',JSON.stringify(hechos))}catch(e){}}
+function pintar(){
+  document.getElementById('bar').innerHTML=temas.map(t=>`<button aria-pressed="${t===filtro}" data-t="${t}">${t}</button>`).join('');
+  const vis=Q.map((x,i)=>({...x,i})).filter(x=>filtro==='Todos'||x.t===filtro);
+  document.getElementById('list').innerHTML=vis.map(x=>`<article class="q">
+    <header><span class="n">${String(x.i+1).padStart(2,'0')}</span><h3>${md(x.q)}</h3></header>
+    <div class="tags"><span class="tag">${x.t}</span><span class="tag lvl${x.l}">${nivel[x.l]}</span></div>
+    ${x.c?`<pre>${esc(x.c)}</pre>`:''}
+    <details><summary>Ver respuesta</summary><div>${x.a}</div></details>
+    <label class="done"><input type="checkbox" data-i="${x.i}" ${hechos[x.i]?'checked':''}> Ya lo domino</label>
+  </article>`).join('');
+  const n=Object.values(hechos).filter(Boolean).length;
+  document.getElementById('cuenta').textContent=`${n} de ${Q.length} dominados`;
+  document.getElementById('m').style.width=(n/Q.length*100)+'%';
+}
+document.getElementById('bar').addEventListener('click',e=>{const b=e.target.closest('button');if(b){filtro=b.dataset.t;pintar()}});
+document.getElementById('list').addEventListener('change',e=>{if(e.target.dataset.i!==undefined){hechos[e.target.dataset.i]=e.target.checked;guardar();pintar()}});
+const s=document.getElementById('robot');
+const dibujar=()=>{const W=s.clientWidth,H=s.clientHeight,k=Math.min(W,H)/300,cx=W/2,cy=H/2;
+  const p=(x,y)=>`${cx+x*k},${cy+y*k}`;
+  const caja=(x,y,w,h,f,t)=>`<rect x="${cx+x*k}" y="${cy+y*k}" width="${w*k}" height="${h*k}" rx="${8*k}" fill="${f}"/><text x="${cx+(x+w/2)*k}" y="${cy+(y+h/2)*k+5}" text-anchor="middle" font-family="Figtree" font-weight="600" font-size="${Math.max(12,13*k)}" fill="#10131a">${t}</text>`;
+  s.innerHTML=`<rect x="${cx-120*k}" y="${cy-120*k}" width="${240*k}" height="${240*k}" rx="${18*k}" fill="none" stroke="currentColor" stroke-opacity=".25" stroke-width="${2*k}"/>`+
+  caja(-105,-105,100,60,'#ffb400','Shooter')+caja(5,-105,100,60,'#9fc2ff','Torreta')+
+  caja(-105,-35,100,60,'#9fe1cb','Spindexer')+caja(5,-35,100,60,'#f4c0d1','Angulador')+
+  caja(-105,35,210,50,'#e6e8ee','Pedro + Pinpoint')+
+  `<polygon points="${p(-60,95)} ${p(60,95)} ${p(45,128)} ${p(-45,128)}" fill="#e6261f"/><text x="${cx}" y="${cy+118*k}" text-anchor="middle" font-family="Figtree" font-weight="800" font-size="${Math.max(12,13*k)}" fill="#fff">Intake / rampa</text>`;};
+const ro=new ResizeObserver(dibujar);ro.observe(s);
+pintar();
+}
+</script>
+</body>
+</html>

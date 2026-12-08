@@ -32,7 +32,7 @@ public class Interpolation extends SubsystemBase {
     /** Máximo que puede sumar la compensación (posición del servo, 0-1). */
     public static double COMP_MAX_TICKS = 0.04;   // (el nombre se quedó por compatibilidad)
     /** Si faltan más RPM que esto, el shooter apenas está acelerando: no se compensa (no hay pieza en el aire). */
-    public static double RPM_MAX_COMPENSAR = 800;
+    public static double RPM_MAX_COMPENSAR = 300;   // medido: al disparar la rueda pierde ~200 RPM
     /** true = también BAJA el angulador si la rueda va más rápido de lo pedido. */
     public static boolean COMPENSAR_SI_SOBRA = false;
 
@@ -52,22 +52,28 @@ public class Interpolation extends SubsystemBase {
         // distancia (in), RPM del shooter
         // MEDIDO (2 Dic) en 39.1 y 52.7. Los demás son ESTIMADOS con una recta: pruébalos y corrígelos.
         // Fuera de este rango la tabla se queda en el valor del extremo.
-        rpmLUT.add(30, 1434);     // estimado
-        rpmLUT.add(39.1, 1500);   // medido (promedio de los tiros a 38.3 y 39.9 in)
-        rpmLUT.add(45, 1543);     // estimado
-        rpmLUT.add(52.7, 1600);   // medido
-        rpmLUT.add(60, 1653);     // estimado
-        rpmLUT.add(70, 1725);     // estimado
-        rpmLUT.add(80, 1798);     // estimado
 
-        // distancia (in), posición del servo del angulador (0 a 1)
-        angleLUT.add(30, 0.13);    // estimado
-        angleLUT.add(39.1, 0.215); // medido (a 38.3 in funcionó 0.16 y a 39.9 in 0.27: promedio)
-        angleLUT.add(45, 0.27);    // estimado
-        angleLUT.add(52.7, 0.33);  // medido
-        angleLUT.add(60, 0.40);    // estimado
-        angleLUT.add(70, 0.49);    // estimado
-        angleLUT.add(80, 0.58);    // estimado
+        // 1950 RPM FIJAS: solo cambia el angulador según la distancia
+
+        rpmLUT.add(30, 1950);
+        rpmLUT.add(41.76, 1950);
+        rpmLUT.add(52.09, 1950);
+        rpmLUT.add(70, 1950);
+
+        // distancia (in), posición del servo del angulador (0 a 1) con 1950 RPM.
+        // MEDIDOS: 41.76 y 52.09. Los demás son EST
+        // IMADOS con una recta: pruébalos y corrígelos.
+        // (Se quitó el 0.12 a 39.1 in: era de antes de fijar las 1950 RPM.)
+        angleLUT.add(27, 0.22);
+        angleLUT.add(30, 0.234);     // estimado
+        angleLUT.add(35, 0.240);     // estimado
+        angleLUT.add(39, 0.26);     // estimado
+        angleLUT.add(41.76, 0.27);   // medido
+        angleLUT.add(47, 0.241);     // estimado
+        angleLUT.add(52.09, 0.23);   // medido
+        angleLUT.add(60, 0.19);     // estimado
+        angleLUT.add(70, 0.178);     // estimado
+
 
         // distancia (in), tiempo de vuelo de la pieza (s)
         tiempoVueloLUT.add(24, 0.30);

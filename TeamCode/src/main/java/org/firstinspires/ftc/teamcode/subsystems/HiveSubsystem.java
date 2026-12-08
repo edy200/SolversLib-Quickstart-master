@@ -32,14 +32,17 @@ public class HiveSubsystem extends SubsystemBase {
         }
     }
 
-    // ---- REEMPLAZA con tus valores medidos y los IDs del manual ----
+    // El ROJO DE ABAJO se deja en (58, 51), que es el que está bien en la cancha real.
+    // Los demás guardan la MISMA separación entre hives que se midió en el dibujo de Panels
+    // (medidos: rojo (59, 61) y (59, 88), azul (85.5, 56) y (85.5, 83)), movidos -1 in en X y -10 in en Y.
+    // Siguen siendo simétricos por rotación 180°, ahora alrededor de (71.25, 62).
     private static final Hive[] RED_HIVES = {
-            new Hive(58, 51, 34, 35, 36, 37),
-            new Hive(58, 88, 30, 31, 32, 33)
+            new Hive(58, 51, 34, 35, 36, 37),     // rojo abajo (el bueno)
+            new Hive(58, 88, 30, 31, 32, 33)      // rojo arriba
     };
     private static final Hive[] BLUE_HIVES = {
-            new Hive(84, 51, 38, 39, 40, 41),
-            new Hive(84, 88, 42, 43, 44, 45)
+            new Hive(84.5, 46, 38, 39, 40, 41),   // azul abajo
+            new Hive(84.5, 73, 42, 43, 44, 45)    // azul arriba
     };
 
     /** Margen en pulgadas: solo cambia de hive si el nuevo es claramente más cercano. */

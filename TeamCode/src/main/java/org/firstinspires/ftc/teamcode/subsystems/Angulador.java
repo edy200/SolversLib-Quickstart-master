@@ -40,7 +40,7 @@ public class Angulador extends SubsystemBase {
     public static double TOL = 0.004;
 
     // Posiciones de los botones (0 a 1). Se cambian en vivo desde Panels.
-    public static double POS_HOME = 0.0;   // al soltar DPAD_UP / DPAD_DOWN (gamepad 1)
+    public static double POS_HOME = 0.05;   // al soltar DPAD_UP / DPAD_DOWN (gamepad 1)
     public static double POS_B = 0.02;
     public static double POS_UP = 0.07;    // DPAD_UP (gamepad 1)
     public static double POS_DOWN = 0.15;  // DPAD_DOWN (gamepad 1)

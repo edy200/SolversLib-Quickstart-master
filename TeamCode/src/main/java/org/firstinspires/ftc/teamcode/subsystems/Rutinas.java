@@ -23,6 +23,9 @@ public class Rutinas {
     // ---- Rutina de intake (RB del gamepad 2) ----
     // El intake mete piezas a la misma velocidad que al disparar (Intake.VEL_INTAKE) y el spindexer
     // va alternando cada SPIN_INTAKE_PULSO_MS entre VEL_A y VEL_B para que las piezas no se traben.
+    /** Velocidad del spindexer con el intake normal (RB): un solo sentido. */
+    public static double SPIN_INTAKE_VEL = 0.20;
+    // Anti-trabe (LB): alterna entre VEL_A y VEL_B cada SPIN_INTAKE_PULSO_MS para destrabar piezas.
     public static double SPIN_INTAKE_VEL_A = 0.20;
     public static double SPIN_INTAKE_VEL_B = -0.20;
     public static long SPIN_INTAKE_PULSO_MS = 900;
@@ -32,8 +35,19 @@ public class Rutinas {
     /** Cuánto tiempo gira el spindexer para disparar (ms), contando desde que arranca el motor. */
     public static long TIEMPO_DISPARO_MS = 2000;
 
+    // ---- Pre-giro del spindexer ANTES de disparar ----
+    // Antes de subir la rampa, el spindexer gira a un lado y luego al otro (PREGIRO_VECES veces)
+    // para acomodar las piezas. Después dispara normal.
+    public static boolean PREGIRO_ACTIVO = true;
+    /** Potencia del pre-giro (se usa + y luego -). */
+    public static double PREGIRO_VEL = 0.25;
+    /** Cuánto gira hacia cada lado (ms). */
+    public static long PREGIRO_MS = 150;
+    /** Cuántas veces va a un lado y al otro. */
+    public static int PREGIRO_VECES = 1;
+
     /** Cuánto gira el motor del spindexer ANTES de levantar el servo (ms). */
-    public static long TIEMPO_MOTOR_ANTES_SERVO_MS = 30;
+    public static long TIEMPO_MOTOR_ANTES_SERVO_MS = 100;
 
     /**
      * Tiempo máximo esperando a que shooter/angulador estén listos (ms).
@@ -115,7 +129,29 @@ public class Rutinas {
      *   t = TIEMPO_DISPARO_MS            -> detiene el motor
      * El intake gira todo ese tiempo (igual que DPAD_LEFT) para empujar las piezas.
      */
+    /** Spindexer a un lado y al otro antes de disparar. Si se cancela, el spindexer se detiene. */
+    private Command preGiro() {
+        ElapsedTime reloj = new ElapsedTime();
+        return Commands.sequence(
+                Commands.runOnce(reloj::reset),
+                Commands.runEnd(
+                        () -> {
+                            if (!PREGIRO_ACTIVO) return;
+                            long ms = Math.max(1, PREGIRO_MS);
+                            boolean adelante = ((long) reloj.milliseconds() / ms) % 2 == 0;
+                            spinde.setVelocidad(adelante ? PREGIRO_VEL : -PREGIRO_VEL);
+                        },
+                        spinde::Stop
+                ).raceWith(Commands.waitUntil(() -> !PREGIRO_ACTIVO
+                        || reloj.milliseconds() >= 2.0 * Math.max(1, PREGIRO_MS) * Math.max(0, PREGIRO_VECES)))
+        );
+    }
+
     private Command alimentar() {
+        return Commands.sequence(preGiro(), alimentarSinPreGiro());
+    }
+
+    private Command alimentarSinPreGiro() {
         return Commands.deadline(
                 Commands.sequence(
                         esperar(() -> TIEMPO_MOTOR_ANTES_SERVO_MS),
@@ -186,6 +222,68 @@ public class Rutinas {
                     intake.Stop();
                     spinde.Stop();
                 });
+    }
+
+    /**
+     * Intake normal: mientras corre, el intake mete piezas y el spindexer gira en UN SOLO sentido
+     * (SPIN_INTAKE_VEL). Al terminar o cancelarse, los dos se detienen.
+     */
+    public Command IntakeNormal() {
+        return Commands.runEnd(
+                () -> {
+                    intake.Meter();
+                    spinde.setVelocidad(SPIN_INTAKE_VEL);
+                },
+                () -> {
+                    intake.Stop();
+                    spinde.Stop();
+                });
+    }
+
+    /**
+     * Para los AUTÓNOMOS: prende el intake igual que RB (intake + spindexer en un solo sentido) y se queda prendido
+     * hasta IntakeRutinaOff(). Es instantáneo, así se puede poner dentro de las secuencias del autónomo.
+     */
+    public Command IntakeRutinaOn() {
+        return Commands.runOnce(() -> {
+            intake.Meter();
+            spinde.setVelocidad(SPIN_INTAKE_VEL);
+        });
+    }
+
+    // ---- Cascabeleo (autónomo, en la flower) ----
+    /** Cuánto dura el cascabeleo del spindexer (ms) antes de girar normal. */
+    public static long CASCABEL_MS = 600;
+    /** Duración de cada golpecito del cascabeleo (ms). Más chico = vibra más rápido. */
+    public static long CASCABEL_PULSO_MS = 80;
+    /** Potencia de cada golpecito (alterna + y -). */
+    public static double CASCABEL_VEL = 0.35;
+
+    /**
+     * Para los AUTÓNOMOS: prende el intake y el spindexer hace un CASCABELEO (golpecitos rápidos + / -)
+     * durante CASCABEL_MS para acomodar las piezas, y luego se queda girando NORMAL (como RB).
+     * Termina solo; el intake queda prendido hasta IntakeRutinaOff().
+     */
+    public Command IntakeCascabeleo() {
+        ElapsedTime reloj = new ElapsedTime();
+        return Commands.sequence(
+                Commands.runOnce(reloj::reset),
+                Commands.run(() -> {
+                    intake.Meter();
+                    long pulso = Math.max(1, CASCABEL_PULSO_MS);
+                    boolean mas = ((long) reloj.milliseconds() / pulso) % 2 == 0;
+                    spinde.setVelocidad(mas ? CASCABEL_VEL : -CASCABEL_VEL);
+                }).raceWith(Commands.waitUntil(() -> reloj.milliseconds() >= CASCABEL_MS)),
+                IntakeRutinaOn()
+        );
+    }
+
+    /** Para los AUTÓNOMOS: apaga el intake y el spindexer. */
+    public Command IntakeRutinaOff() {
+        return Commands.runOnce(() -> {
+            intake.Stop();
+            spinde.Stop();
+        });
     }
 
     /**

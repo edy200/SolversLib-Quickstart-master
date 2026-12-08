@@ -3,6 +3,7 @@ package org.firstinspires.ftc.teamcode.autonomo;
 import static com.pedropathing.api.Paths.curve;
 import static com.pedropathing.api.Paths.line;
 
+import com.bylazar.configurables.annotations.Configurable;
 import com.bylazar.telemetry.PanelsTelemetry;
 import com.bylazar.telemetry.TelemetryManager;
 import com.pedropathing.api.PoseFactory;
@@ -35,6 +36,7 @@ import org.firstinspires.ftc.teamcode.utilidades.EstadoGuardado;
  * Autónomo D-SoloHive (alianza roja), ruta del simulador BIOBUZZ.
  * Coloca el robot en (58.2, 7.5) mirando a 90° y la TORRETA MIRANDO AL FRENTE antes de darle INIT.
  */
+@Configurable
 @Autonomous(name = "Auto Solo Hive (Rojo)", group = "Autos")
 public class AutoSoloHive extends CommandOpMode {
     private Follower follower;
@@ -55,9 +57,9 @@ public class AutoSoloHive extends CommandOpMode {
 
     // Rutas BIOBUZZ (D-SoloHive, alianza roja). Pulgadas; headings en grados.
     private final PoseFactory p = PoseFactory.degrees();
-    private final Pose startPose = p.of(58.2, 7.5, 90);
+    private final Pose startPose = p.of(63.44, 7.56, 90);
     private final Pose ruta1End = p.of(34.3, 47.6, 180);
-    private final Pose ruta3End = p.of(16, 48.5, 180);
+    private final Pose ruta3End = p.of(20, 47.5, 180);
     
     private final Pose ruta4End = p.of(30.1, 83.3, 90);
     private final Pose ruta5End = p.of(48.6, 125.7, 90);
@@ -66,11 +68,11 @@ public class AutoSoloHive extends CommandOpMode {
 
     public void buildPaths() {
         // 1. Ruta 1: curva, gira de 90° a 180°
-        ruta1 = curve(startPose, p.of(47, 12.4, 0), ruta1End).linear(Math.toRadians(90), Math.toRadians(180));
+        ruta1 = curve(startPose, p.of(47, 12.4, 0), ruta1End).linear(Math.toRadians(90), Math.toRadians(180), PasosAuto.FIN_GIRO);
         // 2. Ruta 3: recta mirando a 180°
         ruta3 = line(ruta1End, ruta3End).linear(Math.toRadians(180), Math.toRadians(180));
         // 3. Ruta 4: curva, gira de 180° a 90° (el giro se hace aquí, en la curva larga)
-        ruta4 = curve(ruta3End, p.of(32, 72.2, 0), ruta4End).linear(Math.toRadians(180), Math.toRadians(90));
+        ruta4 = curve(ruta3End, p.of(32, 72.2, 0), ruta4End).linear(Math.toRadians(180), Math.toRadians(90), PasosAuto.FIN_GIRO);
         // 4. Ruta 5: recta, ya llega mirando a 90°
         ruta5 = line(ruta4End, ruta5End).linear(Math.toRadians(90), Math.toRadians(90));
     }
@@ -108,13 +110,16 @@ public class AutoSoloHive extends CommandOpMode {
                 new InstantCommand(() -> follower.setPose(startPose)),
                 rutinas.AutoShotMovimiento(tiro, torreta) /* 4 pieza(s) */,
                 new FollowPathCommand(follower, ruta1),
-                new FollowPathCommand(follower, ruta3),
+                // Flower: llega de golpe, retrocede recogiendo; spindexer cascabelea y luego normal (ver PasosAuto)
+                PasosAuto.llegarAFlower(follower, rutinas, ruta1End, ruta3End, Math.toRadians(180)),
                 new WaitCommand(500),
+                rutinas.IntakeRutinaOff(),
                 new FollowPathCommand(follower, ruta4),
                 new FollowPathCommand(follower, ruta5, true),
                 // Al llegar, sostiene EXPLÍCITAMENTE la pose final con heading 90° mientras dispara
                 // (la ruta termina por posición aunque el robot no haya terminado de girar).
                 new InstantCommand(() -> follower.hold(ruta5End)),
+                PasosAuto.asentar(),
                 rutinas.AutoShotMovimiento(tiro, torreta) /* 4 pieza(s) */
         );
         schedule(auto);
@@ -145,6 +150,12 @@ public class AutoSoloHive extends CommandOpMode {
         panelsTelemetry.debug("Heading (deg)", Math.toDegrees(AngleUnit.normalizeRadians(follower.pose().heading())));
         panelsTelemetry.debug("Siguiendo ruta", follower.following());
         panelsTelemetry.debug("DistHive", tiro.getDistancia());
+        // Para revisar la interpolación de tiro en el autónomo
+        panelsTelemetry.debug("Tabla RPM", interp.getRpm(tiro.getDistancia()));
+        panelsTelemetry.debug("Tabla angulador", interp.getAngulador(tiro.getDistancia()));
+        panelsTelemetry.debug("RpmObjetivo", shot.getTargetRpm());
+        panelsTelemetry.debug("velocity", shot.GetRpm());
+        panelsTelemetry.debug("AnguladorServo (0-1)", angle.getAngle());
         panelsTelemetry.debug("TorretaAngle (deg)", torreta.getAngleDeg());
         panelsTelemetry.update(telemetry);
 

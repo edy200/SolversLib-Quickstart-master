@@ -15,8 +15,11 @@ public class TurretConstants {
     public static double MAX_DEG = 170;           // límite mecánico (grados)
 
     // Geometría en pulgadas: adelante (+) e izquierda (+)
-    public static double PIVOT_FWD = 3.172;   // eje de la torreta respecto al origen de odometría
-    public static double PIVOT_LEFT = 1.922;
+    // Medido en el CAD (Onshape, MAMUTFTC > MAMUT): centro del rodamiento de la torreta (HIGHTIDE TORRETA)
+    // respecto al centro del chasis (centro del bellypan), con el frente = intake.
+    // El eje queda 2.08 in ATRÁS y 3.15 in a la IZQUIERDA del centro.  (Antes: 3.172 / 1.922)
+    public static double PIVOT_FWD = -2.08;   // eje de la torreta respecto al origen de odometría
+    public static double PIVOT_LEFT = 3.15;
     public static double CAM_FWD = 5;     // cámara respecto al eje de la torreta
     public static double CAM_LEFT = 2;
 

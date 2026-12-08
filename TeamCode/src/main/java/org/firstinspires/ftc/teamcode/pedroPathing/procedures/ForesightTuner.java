@@ -17,7 +17,7 @@ import java.util.*;
 import java.util.function.Function;
 
 import static com.pedropathing.utils.Utils.linearFit;
-import static com.pedropathing.utils.Utils.quadraticFit;
+
 
 public class ForesightTuner extends Procedure {
     Function<HardwareMap, Localizer> localizerFunction;
@@ -519,7 +519,7 @@ class HeadingBraking extends TuningOpMode<List<Double>> {
                     if (iteration >= POWERS.length) {
                         drivetrain.stop();
 
-                        double[] c = quadraticFit(velocityToBrakingDistance);
+                        double[] c = AjusteSeguro.quadraticFit(velocityToBrakingDistance);
                         coefficients = List.of(c[0], c[1]);
 
                         state = State.DONE;
@@ -775,7 +775,7 @@ class ForwardBraking extends TuningOpMode<List<Double>> {
         }
 
         if (state == State.DONE) {
-            double[] c = quadraticFit(velocityToBrakingDistance);
+            double[] c = AjusteSeguro.quadraticFit(velocityToBrakingDistance);
             coefficients = List.of(c[0], c[1]);
         }
 
@@ -944,7 +944,7 @@ class StrafeBraking extends TuningOpMode<List<Double>> {
         }
 
         if (state == State.DONE) {
-            double[] c = quadraticFit(velocityToBrakingDistance);
+            double[] c = AjusteSeguro.quadraticFit(velocityToBrakingDistance);
             coefficients = List.of(c[0], c[1]);
         }
 
@@ -1251,3 +1251,36 @@ class StrafeTranslational extends TuningOpMode<List<Double>> {
     }
 }
 
+
+
+/**
+ * quadraticFit protegido. El de Pedro truena con "Regression matrix is singular" cuando las pruebas no dan datos
+ * útiles: el robot casi no se movió (velocidad ~0 en todas) o todas las pruebas dieron la misma velocidad.
+ * Con un robot pesado (17.7 kg) pasa con las potencias bajas. Aquí se quitan los datos inválidos y, si aun así
+ * no alcanza, se regresa 0, 0 en vez de detener todo el tuner (revisa ese resultado y usa tus valores viejos).
+ */
+final class AjusteSeguro {
+    private AjusteSeguro() {}
+
+    static double[] quadraticFit(List<double[]> datos) {
+        List<double[]> buenos = new ArrayList<>();
+        for (double[] d : datos) {
+            if (d.length < 2 || Double.isNaN(d[0]) || Double.isNaN(d[1]) || Double.isInfinite(d[0]) || Double.isInfinite(d[1])) continue;
+            if (Math.abs(d[0]) < 0.05) continue; // casi no se movió: no sirve para el ajuste
+            buenos.add(d);
+        }
+        Set<Long> distintas = new HashSet<>();
+        for (double[] d : buenos) distintas.add(Math.round(d[0] * 100));
+        if (buenos.size() < 3 || distintas.size() < 2) {
+            System.out.println("AjusteSeguro: datos insuficientes (" + buenos.size() + " de " + datos.size()
+                    + " pruebas válidas). El robot casi no se movió: revisa potencia/batería/fricción. Resultado = 0, 0");
+            return new double[] {0, 0};
+        }
+        try {
+            return Utils.quadraticFit(buenos);
+        } catch (IllegalArgumentException e) {
+            System.out.println("AjusteSeguro: " + e.getMessage() + " -> resultado = 0, 0");
+            return new double[] {0, 0};
+        }
+    }
+}

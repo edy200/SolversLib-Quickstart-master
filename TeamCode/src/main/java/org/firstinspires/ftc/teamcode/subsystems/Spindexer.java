@@ -16,12 +16,12 @@ public class Spindexer extends SubsystemBase {
     ServoEx S1;
 
     // Posiciones del servo (0 a 1). Se cambian en vivo desde Panels.
-    public static double SERVO_HOME = 0.339;
-    public static double SERVO_UP = 0.53;
+    public static double SERVO_HOME = .46;
+    public static double SERVO_UP = 0.70;
 
     // Velocidades del motor del spindexer
-    public static double VEL_INTAKE = 0.10;
-    public static double VEL_DISPARO = 0.25;
+    public static double VEL_INTAKE = 0.30;
+    public static double VEL_DISPARO = 0.30;
     public static double VEL_MANUAL = 0.15;  // gatillo izquierdo: mueve solo el spindexer
     public static double VEL_REVERSA = -0.15; // comando Reversa: gira al revés para sacar o destrabar piezas
 

@@ -3,6 +3,7 @@ package org.firstinspires.ftc.teamcode.autonomo;
 import static com.pedropathing.api.Paths.curve;
 import static com.pedropathing.api.Paths.line;
 
+import com.bylazar.configurables.annotations.Configurable;
 import com.bylazar.telemetry.PanelsTelemetry;
 import com.bylazar.telemetry.TelemetryManager;
 import com.pedropathing.api.PoseFactory;
@@ -33,8 +34,9 @@ import org.firstinspires.ftc.teamcode.utilidades.EstadoGuardado;
 
 /**
  * Autónomo U-SoloHive (alianza roja), ruta del simulador BIOBUZZ.
- * Coloca el robot en (60, 12) mirando a 180° y la TORRETA MIRANDO AL FRENTE antes de darle INIT.
+ * Coloca el robot en (63.4, 7.6) mirando a 90° (parte de atrás pegada a la pared) y la TORRETA MIRANDO AL FRENTE antes de darle INIT.
  */
+@Configurable
 @Autonomous(name = "Auto U Solo Hive (Rojo)", group = "Autos")
 public class AutoUSoloHive extends CommandOpMode {
     private Follower follower;
@@ -54,10 +56,11 @@ public class AutoUSoloHive extends CommandOpMode {
     private TiroEnMovimiento tiro;
 
     // Rutas BIOBUZZ (U-Solo HIVE, alianza roja). Pulgadas; headings en grados.
+    // Inicio = pose segura: pared de abajo con la parte de ATRÁS de MAMUT (7.56 in), mirando a 90°.
     private final PoseFactory p = PoseFactory.degrees();
-    private final Pose startPose = p.of(60, 12, 180);
-    private final Pose ruta1End = p.of(21.5, 47.5, 180);
-    private final Pose ruta2End = p.of(17.2, 47.2, 180);
+    private final Pose startPose = p.of(63.4, 7.6, 90);
+    private final Pose ruta1End = p.of(36.2, 35.2, 180);
+    private final Pose ruta2End = p.of(20, 47.2, 180);
     private final Pose ruta3End = p.of(29.8, 126.2, 90);
     private final Pose ruta4End = p.of(48, 129, 90);
 
@@ -66,14 +69,14 @@ public class AutoUSoloHive extends CommandOpMode {
     private static double r(double deg) { return Math.toRadians(deg); }
 
     public void buildPaths() {
-        // 1. Ruta 1: curva mirando a 180° (antes decía 180 -> -180, que es el mismo ángulo)
-        ruta1 = curve(startPose, p.of(35, 20.6, 180), ruta1End).constant(r(180));
-        // 2. Ruta 2: recta mirando a 180°
+        // 1. Ruta 1: curva, gira de 90° a 180°
+        ruta1 = curve(startPose, p.of(35, 20.6, 0), ruta1End).linear(r(90), r(180), PasosAuto.FIN_GIRO);
+        // 2. Ruta 2: recta mirando a 180° (decía 180 -> -180, que es el mismo ángulo)
         ruta2 = line(ruta1End, ruta2End).constant(r(180));
         // 3. Ruta 3: curva, gira de 180° a 90°
-        ruta3 = curve(ruta2End, p.of(31.9, 54.8, 180), ruta3End).linear(r(180), r(90));
+        ruta3 = curve(ruta2End, p.of(31.9, 54.8, 0), ruta3End).linear(r(180), r(90), PasosAuto.FIN_GIRO);
         // 4. Ruta 4: curva mirando a 90°
-        ruta4 = curve(ruta3End, p.of(46, 98.4, 90), ruta4End).constant(r(90));
+        ruta4 = curve(ruta3End, p.of(46, 98.4, 0), ruta4End).constant(r(90));
     }
 
     @Override
@@ -109,20 +112,22 @@ public class AutoUSoloHive extends CommandOpMode {
                 new InstantCommand(() -> follower.setPose(startPose)),
                 rutinas.AutoShotMovimiento(tiro, torreta) /* 4 pieza(s) */,
                 new FollowPathCommand(follower, ruta1).alongWith(
-                        new SequentialCommandGroup(new WaitCommand(1613), intake.IntakeOn())),
-                new FollowPathCommand(follower, ruta2),
+                        new SequentialCommandGroup(new WaitCommand(1233), rutinas.IntakeRutinaOn())),
+                // Flower: llega de golpe, retrocede recogiendo; spindexer cascabelea y luego normal (ver PasosAuto)
+                PasosAuto.llegarAFlower(follower, rutinas, ruta1End, ruta2End, r(180)),
                 new WaitCommand(500),
-                intake.IntakeOff(),
+                rutinas.IntakeRutinaOff(),
                 // holdEnd + hold: termina de girar a 90° y se queda quieto mientras dispara
                 new FollowPathCommand(follower, ruta3, true),
                 new InstantCommand(() -> follower.hold(ruta3End)),
+                PasosAuto.asentar(),
                 rutinas.AutoShotMovimiento(tiro, torreta) /* 4 pieza(s) */,
                 new WaitCommand(500),
                 new FollowPathCommand(follower, ruta4, true).alongWith(
-                        new SequentialCommandGroup(new WaitCommand(980), intake.IntakeOn())),
+                        new SequentialCommandGroup(new WaitCommand(980), rutinas.IntakeRutinaOn())),
                 new InstantCommand(() -> follower.hold(ruta4End)),
                 new WaitCommand(500),
-                intake.IntakeOff(),
+                rutinas.IntakeRutinaOff(),
                 rutinas.AutoShotMovimiento(tiro, torreta) /* 4 pieza(s) */
         );
         schedule(auto);
@@ -153,6 +158,12 @@ public class AutoUSoloHive extends CommandOpMode {
         panelsTelemetry.debug("Heading (deg)", Math.toDegrees(AngleUnit.normalizeRadians(follower.pose().heading())));
         panelsTelemetry.debug("Siguiendo ruta", follower.following());
         panelsTelemetry.debug("DistHive", tiro.getDistancia());
+        // Para revisar la interpolación de tiro en el autónomo
+        panelsTelemetry.debug("Tabla RPM", interp.getRpm(tiro.getDistancia()));
+        panelsTelemetry.debug("Tabla angulador", interp.getAngulador(tiro.getDistancia()));
+        panelsTelemetry.debug("RpmObjetivo", shot.getTargetRpm());
+        panelsTelemetry.debug("velocity", shot.GetRpm());
+        panelsTelemetry.debug("AnguladorServo (0-1)", angle.getAngle());
         panelsTelemetry.debug("TorretaAngle (deg)", torreta.getAngleDeg());
         panelsTelemetry.update(telemetry);
 
